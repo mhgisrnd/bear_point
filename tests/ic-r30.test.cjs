@@ -181,6 +181,24 @@ test('R30 volume buttons apply immediately, combine rapid taps, and reset after 
   assert.equal(ui.node('volume').textContent, '20');
 });
 
+test('receiver volume refreshed from the radio updates the display and the next button press', async () => {
+  const ui = setup();
+  const connected = { state: 'connected', deviceId: '01:02:03:04:05:06', measurement: ui.reading(145520000) };
+  const requested = [];
+  ui.plugin.connect = async () => ui.emit({ ...connected, volume: { current: 20, default: 20 } });
+  ui.plugin.setVolume = async ({ level }) => {
+    requested.push(level);
+    return ui.emit({ ...connected, volume: { current: level, default: 20 } });
+  };
+  await ui.connect();
+  ui.emit({ ...connected, volume: { current: 12, default: 20 } });
+  assert.equal(ui.node('volume').textContent, '12');
+  assert.deepEqual(requested, [], 'a receiver-side change must not write a volume command');
+  await ui.node('volume-up').click();
+  assert.deepEqual(requested, [13]);
+  assert.equal(ui.node('volume').textContent, '13');
+});
+
 test('Bluetooth USB audio follows attachment and closing the dialog only stops UI polling', async () => {
   const ui = setup();
   const spectrumDbfs = Array(80).fill(-100);

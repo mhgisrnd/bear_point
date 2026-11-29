@@ -675,7 +675,7 @@
   .sdr-signal-pane > :is([data-fixed-results], [data-scan-results]) { grid-column: 1 / -1; }
   .sdr-signal-pane [data-fixed-results]:not([hidden]) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     column-gap: 8px;
   }

@@ -53,6 +53,7 @@ public final class IcR30Plugin extends Plugin {
     private static final long METER_POLL_DELAY_MS = 50;
     private static final long LIVE_METADATA_INTERVAL_MS = 500;
     private static final long TEST_METADATA_INTERVAL_MS = 2000;
+    private static final long VOLUME_POLL_INTERVAL_MS = 1500;
     private static final int CONNECTION_VOLUME = 20;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
@@ -75,6 +76,7 @@ public final class IcR30Plugin extends Plugin {
     private JSObject measurement;
     private int volumeLevel = -1;
     private String volumeNotice = "";
+    private long lastVolumePollMs;
     private final IcR30TestRecording test = new IcR30TestRecording();
     private final IcR30Reconnect reconnect = new IcR30Reconnect();
     private long metadataAt;
@@ -521,6 +523,7 @@ public final class IcR30Plugin extends Plugin {
         measurement = reading;
         volumeLevel = initialVolume;
         volumeNotice = initialNotice;
+        lastVolumePollMs = SystemClock.elapsedRealtime();
         PluginCall call = connectingCall;
         connectingCall = null;
         IcR30Service.keepAwakeForOperation(false);
@@ -565,6 +568,9 @@ public final class IcR30Plugin extends Plugin {
         if (poll != null || settingCall != null || !pollingAllowed()) return;
         JSObject previous = measurement;
         boolean recording = test.active();
+        long now = SystemClock.elapsedRealtime();
+        boolean queryVolume = !recording && now - lastVolumePollMs >= VOLUME_POLL_INTERVAL_MS;
+        if (queryVolume) lastVolumePollMs = now;
         poll = io.schedule(() -> {
             if (token != generation) return;
             if (!pollingAllowed()) {
@@ -579,7 +585,18 @@ public final class IcR30Plugin extends Plugin {
                 test.sample(requiredLong(reading, "time"), requiredLong(reading, "elapsedMs"),
                     requiredLong(reading, "frequencyHz"), reading.getString("mode"), reading.getInteger("smeter"),
                     requiredLong(reading, "queryMs"), requiredLong(reading, "metadataAgeMs"));
-                main.post(() -> finishPoll(token, civ, reading));
+                Integer observedVolume = null;
+                boolean volumeReadFailed = false;
+                if (queryVolume && token == generation && !test.active()) {
+                    try { observedVolume = civ.volume(); }
+                    catch (IOException error) {
+                        Log.w(TAG, "Failed to refresh receiver volume", error);
+                        volumeReadFailed = true;
+                    }
+                }
+                Integer refreshedVolume = observedVolume;
+                boolean refreshFailed = volumeReadFailed;
+                main.post(() -> finishPoll(token, civ, reading, refreshedVolume, refreshFailed));
             } catch (IOException error) {
                 try { test.error(System.currentTimeMillis(),SystemClock.elapsedRealtime(),error.getMessage()); }
                 catch(IOException logError){ Log.w(TAG,"Failed to record Bluetooth poll error",logError); }
@@ -593,9 +610,18 @@ public final class IcR30Plugin extends Plugin {
         }, delayMs, TimeUnit.MILLISECONDS);
     }
     private void finishPoll(int token, IcR30Civ civ, JSObject reading) {
+        finishPoll(token, civ, reading, null, false);
+    }
+    private void finishPoll(int token, IcR30Civ civ, JSObject reading, Integer observedVolume, boolean volumeReadFailed) {
         if (token != generation || settingCall != null) return;
         poll = null;
         if (!pollingAllowed()) return;
+        if (observedVolume != null) {
+            volumeLevel = observedVolume;
+            volumeNotice = "";
+        } else if (volumeReadFailed) {
+            volumeNotice = "R30 볼륨을 다시 확인하지 못했어요.";
+        }
         if (reading != null) {
             if (usbAudio != null && measurement != null &&
                     (measurement.optLong("frequencyHz") != reading.optLong("frequencyHz") ||
@@ -881,6 +907,7 @@ public final class IcR30Plugin extends Plugin {
         measurement = null;
         volumeLevel = -1;
         volumeNotice = "";
+        lastVolumePollMs = 0;
         if (settingCall != null) { settingCall.reject(reason); settingCall = null; }
         preparingTest=false;
         IOException closeError = null;
