@@ -100,7 +100,7 @@
 :root[data-display-size="large"] :is(.bears-item__detail-field--registrar, .bears-item__detail-location) > .bears-item__detail-label { width: 70px; }
 :root[data-display-size="large"] .bears-item__detail-summary .estimate-method { line-height: 1.3; }
 :root[data-display-size="large"] .bears-item__code .estimate-method { font-size: var(--bp-large-secondary); line-height: 1.3; }
-:root[data-display-size="large"] .bears-item__code .bears-item__reception { font-size: var(--bp-large-secondary); line-height: 1.3; }
+:root[data-display-size="large"] .bears-item__code :is(.bears-item__reception, .bears-item__registration-date) { font-size: var(--bp-large-secondary); line-height: 1.3; }
 :root[data-display-size="large"] .bears-item--unified .bears-item__shared-badge { font-size: var(--bp-large-secondary); line-height: 1.3; }
 :root[data-display-size="large"] .bears-item__detail-summary .bears-item__detail-location > .bears-item__detail-label { width: auto; }
 :root[data-display-size="large"] .bears-item__detail-table th { width: 58px; }
@@ -123,6 +123,7 @@
 
 @container app-settings (max-width: 520px) {
   :root[data-display-size="large"] .app-settings-layout { grid-template-columns: clamp(86px, 25%, 112px) minmax(0, 1fr); }
+  :root[data-display-size="large"] .app-settings-dialog--navigation[data-startup-confirmation="true"] .app-settings-layout { grid-template-columns: minmax(0, 1fr); }
   :root[data-display-size="large"] .app-settings-category { font-size: var(--bp-large-secondary); }
 }
 @media (max-width: 340px) {

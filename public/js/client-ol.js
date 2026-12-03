@@ -7729,12 +7729,14 @@
       const isShared = !!it.shared_at;
       const receptionStatus = receptionStatuses.get(String(bearCode).trim().toUpperCase()) || (bearCode === '-' ? 'unknown' : '');
       const receptionLabel = receptionStatus === 'long' ? '장기 미수신' : receptionStatus === 'missing' ? '미수신' : receptionStatus === 'unknown' ? '시간 미상' : '';
+      const registrationDate = it._registrationTimeUnknown ? '-' : formatKstDateLabel(it.created_at || it.ts);
+      const compactRegistrationDate = /^\d{4}-\d{2}-\d{2}$/.test(registrationDate) ? registrationDate.slice(2).replace(/-/g, '.') : registrationDate;
       el.innerHTML =
         '<div class="bears-item__select">' +
           '<input class="bears-item__checkbox" type="checkbox" aria-label="곰 추정위치 선택" ' + (isSelected ? 'checked' : '') + ' />' +
         '</div>' +
         '<div class="bears-item__main">' +
-          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (receptionLabel ? '<span class="bears-item__reception bears-item__reception--' + receptionStatus + '">' + receptionLabel + '</span>' : '') + '</div>' +
+          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (receptionLabel ? '<span class="bears-item__reception bears-item__reception--' + receptionStatus + '">' + receptionLabel + '</span>' : '') + '<span class="bears-item__registration-date" aria-label="등록일자 ' + escapeHtml(registrationDate) + '" title="등록일자 ' + escapeHtml(registrationDate) + '">' + escapeHtml(compactRegistrationDate) + '</span></div>' +
         '</div>' +
         '<div class="bears-item__meta bears-item__meta--send">' +
           '<div class="bears-item__buttons">' +

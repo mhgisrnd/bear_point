@@ -3212,7 +3212,8 @@
 .bears-item--unified .bears-item__code { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; margin: 0; color: #16365b; font-size: 18px; line-height: 1.2; }
 .bears-item--unified .bears-item__code b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bears-item--unified .bears-item__shared-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 2px 7px; border: 1px solid #bbf7d0; background: #f0fdf4; font-size: 10px; line-height: 14px; }
-.bears-item__reception { display: inline-flex; align-items: center; justify-content: center; padding: 2px 7px; border: 1px solid; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 14px; white-space: nowrap; }
+.bears-item__reception, .bears-item__registration-date { display: inline-flex; align-items: center; justify-content: center; padding: 2px 7px; border: 1px solid; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 14px; white-space: nowrap; }
+.bears-item__registration-date { color: #52677e; background: #f8fafc; border-color: #d7e2ee; }
 .bears-item__reception--missing { color: #c2410c; background: #fff7ed; border-color: #fed7aa; }
 .bears-item__reception--long { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
 .bears-item__reception--unknown { color: #64748b; background: #f8fafc; border-color: #e2e8f0; }
