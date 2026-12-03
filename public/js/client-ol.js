@@ -3951,13 +3951,7 @@
   function setHeading(deg) {
     if (!Number.isFinite(deg)) return;
 
-    let effectiveDeg = deg;
-    if (obsRegisterModule && obsRegisterModule.isHeadingLocked && obsRegisterModule.isHeadingLocked()) {
-      const lockedHeading = obsRegisterModule.getLockedHeading ? obsRegisterModule.getLockedHeading() : null;
-      if (Number.isFinite(lockedHeading)) {
-        effectiveDeg = lockedHeading;
-      }
-    }
+    const effectiveDeg = deg;
 
     lastHeadingDeg = effectiveDeg;
     if (isMyVisible || watchId !== null) {
@@ -5277,6 +5271,44 @@
     else if (trackMode === "off") setTrackMode("follow", false);
   }
 
+  // Keep the marker and its direction handle in the part of the map not covered by the editor.
+  function revealObservationEditorMarker() {
+    const editor = document.getElementById("register-box");
+    if (!document.body.classList.contains("bp-map-dock") || !editor || editor.classList.contains("hidden") ||
+        !Array.isArray(lastLatLng) || !Number.isFinite(lastLatLng[0]) || !Number.isFinite(lastLatLng[1])) return;
+    const viewport = map.getViewport().getBoundingClientRect();
+    const panel = editor.getBoundingClientRect();
+    if (!viewport.width || !viewport.height || !panel.width || !panel.height) return;
+    let left = 0, top = 0, right = viewport.width, bottom = viewport.height;
+    if (panel.left < viewport.right && panel.right > viewport.left && panel.top < viewport.bottom && panel.bottom > viewport.top) {
+      if (panel.height >= viewport.height * 0.7 && panel.left <= viewport.left + 20) {
+        left = Math.max(left, panel.right - viewport.left + 12);
+      } else if (panel.bottom >= viewport.bottom - 20) {
+        bottom = Math.min(bottom, panel.top - viewport.top - 12);
+      }
+    }
+    if (right <= left || bottom <= top) return;
+    const marker = map.getPixelFromCoordinate(mapCoordFromWgs84(lastLatLng[0], lastLatLng[1]));
+    const center = map.getPixelFromCoordinate(view.getCenter());
+    if (!marker || !center) return;
+    // Leave room for the 60px direction handle, while still supporting small screens.
+    const marginX = Math.min(MAP_HEADING_HANDLE_LENGTH_PX + 20, (right - left) / 2);
+    const marginY = Math.min(MAP_HEADING_HANDLE_LENGTH_PX + 20, (bottom - top) / 2);
+    const x = Math.max(left + marginX, Math.min(right - marginX, marker[0]));
+    const y = Math.max(top + marginY, Math.min(bottom - marginY, marker[1]));
+    if (Math.abs(x - marker[0]) < 1 && Math.abs(y - marker[1]) < 1) return;
+    const nextCenter = map.getCoordinateFromPixel([center[0] + marker[0] - x, center[1] + marker[1] - y]);
+    if (nextCenter) view.setCenter(nextCenter);
+  }
+
+  function scheduleObservationEditorReveal() {
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(revealObservationEditorMarker);
+    });
+  }
+
+  window.addEventListener("orientationchange", scheduleObservationEditorReveal);
+
   // 목록과 팝업에서 공통으로 쓰는 관측점 수정 진입 경로를 묶는다.
   function openObservationEdit(item) {
     if (item && item.shareState === "sending") {
@@ -5310,7 +5342,7 @@
   const obsRegisterModule = window.createObsRegisterModule ? window.createObsRegisterModule({
     statusEl: statusEl,
     updateRegistrationPreview: updateRegistrationPreview,
-    onGpsToggle: function() { toggleMyLocation(); }, // 등록 폼 GPS 토글 ↔ 하단 내위치 버튼 동기화
+    onGpsToggle: function() { return toggleMyLocation(); }, // 등록 폼 GPS 토글 ↔ 하단 내위치 버튼 동기화
     onDefaultManualCoordinate: function () {
       var size = map.getSize();
       var extent = Array.isArray(size) && size.length >= 2 ? view.calculateExtent(size) : null;
@@ -5361,6 +5393,7 @@
       if (payload.shouldFocus) {
         stopFollowing();
         view.setCenter(centerCoord);
+        scheduleObservationEditorReveal();
       }
     },
     onObservationSaved: async function (payload) {
@@ -7992,8 +8025,13 @@
       clearEditOriginMarker();
       // 등록 팝업이 열리는 동안 목록 패널을 숨긴다.
       if (obsListModule && typeof obsListModule.hidePanel === "function") obsListModule.hidePanel();
-      if (sdrContext) return obsRegisterModule.openFromSdr(sdrContext, onCancel);
+      if (sdrContext) {
+        const opened = obsRegisterModule.openFromSdr(sdrContext, onCancel);
+        scheduleObservationEditorReveal();
+        return opened;
+      }
       obsRegisterModule.open();
+      scheduleObservationEditorReveal();
       return true;
   }
   window.BearSdrRegistration = { open: openObservationRegistration };

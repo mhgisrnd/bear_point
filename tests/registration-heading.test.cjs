@@ -22,10 +22,9 @@ test('GPS and manual heading fields show numbers without retaining the degree su
   field.value='270.5';c.renderLiveFields();assert.equal(field.value,'270.5');
   state.isGpsActive=true;state.heading=45;c.renderLiveFields();assert.equal(field.value,'45');
 });
-test('zero and locked headings remain numeric and waiting values clear on manual entry',()=>{
+test('zero and waiting values remain numeric when switching to manual entry',()=>{
   const {c,field,state}=fixture();state.heading=0;c.renderLiveFields();assert.equal(field.value,'0');
-  c.isHeadingLocked=true;c.lockedHeadingDeg=271;c.renderLiveFields();assert.equal(field.value,'271');
-  c.isHeadingLocked=false;state.heading=null;c.renderLiveFields();
+  state.heading=null;c.renderLiveFields();
   assert.equal(field.value,'방향각 대기중');
   state.isGpsActive=false;c.renderLiveFields();assert.equal(field.value,'0');assert.equal(field.readOnly,false);
 });

@@ -251,7 +251,7 @@
             target = null;
             applySnapshot(await plugin.setFrequency({ frequencyHz: frequency.hz }));
             if (!validReading() || snapshot.measurement.frequencyHz !== frequency.hz) throw new Error("수신기의 적용 주파수가 다릅니다. 지역 제한과 수신기 설정을 확인하세요.");
-            target = { code: item.code, hz: frequency.hz };
+            target = { code: item.code, hz: frequency.hz, slot: frequency.slot };
             draftFrequency = false;
             frequencyControls.setEditing(false);
             node("search").blur?.();
@@ -696,7 +696,7 @@
       applySnapshot(await plugin.getStatus());
       if (!validReading() || draftFrequency || draftMode || testing() || frequencyControls.editing()) throw new Error("수신기의 적용 주파수와 현재 수신을 확인하세요.");
       if (typeof root.BearSdrRegistration?.open !== "function") throw new Error("관측점 등록 화면을 준비하지 못했습니다.");
-      const context = { bearCode: target?.code || "", frequencyHz: snapshot.measurement.frequencyHz, receiver: "IC-R30", mode: snapshot.measurement.mode };
+      const context = { bearCode: target?.code || "", frequencyHz: snapshot.measurement.frequencyHz, frequencySlot: target?.slot || null, receiver: "IC-R30", mode: snapshot.measurement.mode };
       const back = () => { if (!dialog.open) dialog.showModal(); render(); syncAudio(); };
       dialog.close();
       try {

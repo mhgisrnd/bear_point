@@ -1166,7 +1166,8 @@
         (current.reception.listenFrequencyHz || current.reception.frequencyHz) !== Math.round(Number(frequency.value) * 1e6) ||
         !["receiving", "idle"].includes(current.receptionState)) return;
     if (typeof window.BearSdrRegistration?.open !== "function") throw new Error("관측점 등록 화면을 준비하지 못했습니다. 앱을 다시 열어주세요.");
-    const context = { bearCode: selectedAnimal?.code || "", frequencyHz: current.reception.listenFrequencyHz || current.reception.frequencyHz };
+    const context = { bearCode: selectedAnimal?.code || "", frequencyHz: current.reception.listenFrequencyHz || current.reception.frequencyHz,
+      frequencySlot: selectedAnimal?.frequencies.find(f => f.hz === selectedAnimalHz)?.slot || null };
     const attempt = ++connectionAttempt;
     await plugin.stopReception();
     await refresh();

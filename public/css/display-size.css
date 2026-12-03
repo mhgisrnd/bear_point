@@ -28,6 +28,7 @@
 :root[data-display-size="large"] .bp-confirm-dialog button { min-height: 48px; font-size: var(--bp-large-text); }
 :root[data-display-size="large"] .bp-confirm-dialog .bp-confirm-close { min-width: 48px; }
 :root[data-display-size="large"] .obs-register-popup { --obs-register-input-height: 48px; }
+:root[data-display-size="large"] .obs-register-restore { font-size: var(--bp-large-secondary); }
 :root[data-display-size="large"] :is(.obs-register-popup, .bear-picker, .estimate-history) :is(button, input:not([type=checkbox]):not([type=radio]), select, textarea) { min-height: var(--obs-register-input-height, 48px); }
 :root[data-display-size="large"] :is(.obs-reg-label, .obs-reg-identity-label, .obs-reg-lock-label, .obs-reg-input, .obs-reg-select, .obs-reg-identity textarea, .obs-reg-identity input, .obs-reg-identity select, .obs-reg-btn, .obs-reg-bear-find, .obs-reg-det-toggle, .bear-picker__item, .bear-picker__footer button, .estimate-history button) { font-size: var(--bp-large-text); }
 :root[data-display-size="large"] .obs-reg-label { flex-basis: auto; width: auto; min-width: max-content; }
@@ -40,6 +41,37 @@
 :root[data-display-size="large"] #register-box .obs-reg-team-badge { height: auto; min-height: 30px; }
 :root[data-display-size="large"] #register-box .obs-reg-identity:not(.is-manual) .obs-reg-identity-team-input { height: 30px; }
 :root[data-display-size="large"] #register-box .obs-reg-identity.is-manual .obs-reg-team-select { min-height: 0; height: 46px; }
+
+/* Keep form labels and input edges aligned when the controls grow. */
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-identity > .obs-reg-identity-label,
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-row > .obs-reg-label {
+  flex: 0 0 70px;
+  width: 70px;
+  min-width: 70px;
+  margin: 0;
+  box-sizing: border-box;
+}
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-row {
+  flex-direction: row;
+  gap: 6px;
+}
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-row.obs-reg-heading-row > .obs-reg-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--obs-register-input-height);
+  padding-top: 0;
+}
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-row.obs-reg-coordinate-row {
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+}
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-coordinate-label { width: 70px; }
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-heading-wrap { flex-direction: row; align-items: center; }
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-heading-field { gap: 3px; }
+@container observation-editor (min-width: 560px) {
+  :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-identity-team { flex: 0 0 110px; width: 110px; }
+  :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-row.obs-reg-coordinate-row { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-coordinate-row > .obs-reg-label { width: auto; min-width: 0; }
+}
 
 @media (min-width: 900px) and (orientation: landscape) {
   :root[data-display-size="large"] #register-box {

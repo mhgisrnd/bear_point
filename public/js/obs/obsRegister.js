@@ -13,6 +13,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
 }) {
   var registerBoxEl = document.getElementById("register-box");
   var btnRegisterClose = document.getElementById("btn-register-close");
+  var btnRegisterRestore = document.getElementById("btn-register-restore");
   var btnRegisterPeek = document.getElementById("btn-register-peek");
   var btnDetAdd = document.getElementById("btn-det-add");
   var btnDetRemove = document.getElementById("btn-det-remove");
@@ -20,6 +21,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var detectorFieldsEl = document.getElementById("det-fields");
   var detectorSummaryEl = document.getElementById("det-summary");
   var detListEl = document.getElementById("det-list");
+  var detectorStrengthEl = document.getElementById("reg-detector-strength");
+  var originalDetectors = [];
   var obsRegFormEl = document.getElementById("obs-reg-form");
   var regPlaceEl = document.getElementById("reg-place");
   var regAdminRegionEl = document.getElementById("reg-admin-region");
@@ -53,15 +56,9 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var regTeamSelectEl = document.getElementById("reg-team-select");
   var regCoordEl = document.getElementById("reg-coord");
   var regHeadingEl = document.getElementById("reg-heading");
-  var regHeadingCorrectionEl = document.getElementById('reg-heading-correction-value');
-  function updateHeadingCorrectionHint() {
-    if (!regHeadingCorrectionEl) return;
-    var degrees = window.BearAppSettings?.getDeclinationDeg?.() ?? -7;
-    regHeadingCorrectionEl.textContent = degrees === 0 ? '없음' : (degrees > 0 ? '+' : '−') + Math.abs(degrees) + '°';
-  }
-  updateHeadingCorrectionHint();
-  window.addEventListener('bearpoint:declination-changed', updateHeadingCorrectionHint);
   var regBearEl = document.getElementById("reg-bear");
+  var regFrequencyEl = document.getElementById("reg-frequency");
+  var frequencyCode = "";
   var btnBearFind = document.getElementById("btn-bear-find");
   var bearPickerEl = document.getElementById("bear-picker");
   var bearPickerSearchEl = document.getElementById("bear-picker-search");
@@ -71,7 +68,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var bearPickerConfirmEl = document.getElementById("bear-picker-confirm");
   var bearPickerCancelEl = document.getElementById("bear-picker-cancel");
   var bearPickerCloseEl = document.getElementById("bear-picker-close");
-  var chkRegHeadingLock = document.getElementById("chk-reg-heading-lock");
   var btnGpsToggle = document.getElementById("btn-gps-toggle");
   var gpsToggleRowEl = btnGpsToggle ? btnGpsToggle.closest(".obs-reg-gps-toggle-row") : null;
   var registerHeaderEl = registerBoxEl ? registerBoxEl.querySelector(".obs-register-header") : null;
@@ -85,8 +81,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var isDragging = false;
   var dragOffsetX = 0;
   var dragOffsetY = 0;
-  var isHeadingLocked = false;
-  var lockedHeadingDeg = null;
   var latestLive = {
     lat: null,
     lng: null,
@@ -97,6 +91,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var editingObservationId = null;
   var editingTeamRecord = null;
   var editingRevision = null;
+  var editBaseline = null;
+  var isRestoringEdit = false;
   var suppressCloseCallback = false;
   var DETECTOR_STRENGTH_OPTIONS = ["미약", "감1", "감2", "감3", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"];
   var DEFAULT_MANUAL_LAT = 35.326459;
@@ -177,7 +173,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       uniqueValues.push(value);
     }
 
-    selectEl.innerHTML = '<option value="">-- 선택 --</option>';
+    selectEl.innerHTML = selectEl === detectorStrengthEl ? '<option value="">감도 선택</option>' : '<option value="">-- 선택 --</option>';
     for (var j = 0; j < uniqueValues.length; j += 1) {
       var option = document.createElement("option");
       option.value = uniqueValues[j];
@@ -351,8 +347,38 @@ window.createObsRegisterModule = function createObsRegisterModule({
     var normalized = normalizeBearEntities(rows);
     if (!normalized.length) return false;
     bearEntityItems = normalized;
+    refreshFrequencyOptions(true);
     if (bearPickerEl && !bearPickerEl.classList.contains("hidden")) renderBearPickerList();
     return true;
+  }
+
+  function frequencyValue(hz, slot) { return JSON.stringify({ hz: Number(hz), slot: slot || null }); }
+  function readFrequency() {
+    try {
+      var value = JSON.parse(regFrequencyEl?.value || "null");
+      return value && Number.isSafeInteger(value.hz) ? value : null;
+    } catch (_) { return null; }
+  }
+  function refreshFrequencyOptions(preserve, selected) {
+    if (!regFrequencyEl) return;
+    var code = String(regBearEl?.value || "").trim();
+    var chosen = selected || (preserve && code === frequencyCode ? readFrequency() : null);
+    frequencyCode = code;
+    regFrequencyEl.replaceChildren();
+    var empty = document.createElement("option");
+    empty.value = ""; empty.textContent = "주파수 선택"; regFrequencyEl.appendChild(empty);
+    var frequencies = bearEntityItems.find(function (item) { return item.bearCode === code; })?.frequencies || [];
+    if (chosen && !frequencies.some(function (f) { return f.hz === chosen.hz && (f.slot || null) === chosen.slot; })) {
+      frequencies = [{ hz: chosen.hz, slot: chosen.slot }].concat(frequencies);
+    }
+    frequencies.forEach(function (f) {
+      var option = document.createElement("option");
+      option.value = frequencyValue(f.hz, f.slot);
+      option.textContent = (f.slot ? f.slot + " · " : "수신 · ") + window.BearSdrAnimals.formatHz(f.hz) + " MHz";
+      regFrequencyEl.appendChild(option);
+    });
+    regFrequencyEl.value = chosen ? frequencyValue(chosen.hz, chosen.slot) : "";
+    regFrequencyEl.disabled = !frequencies.length;
   }
 
   async function loadBearEntityCatalog() {
@@ -562,40 +588,12 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
   // 감지기 행을 수집한다. 한쪽만 선택된 행이 있으면 저장을 막고 빈 칸을 표시한다.
   function collectDetectorRows() {
-    if (!detListEl) return [];
-
-    clearDetectorRowErrors();
-
-    var rows = detListEl.querySelectorAll(".det-row");
-    var detectors = [];
-    var invalidRows = [];
-
-    for (var i = 0; i < rows.length; i += 1) {
-      var nameInput = rows[i].querySelector(".det-name-input");
-      var strengthSelect = rows[i].querySelector(".det-strength-select");
-      var detectorName = nameInput ? nameInput.value.trim() : "";
-      var signalStrength = strengthSelect ? strengthSelect.value.trim() : "";
-      var hasName = !!detectorName;
-      var hasStrength = !!signalStrength;
-
-      if (!hasName && !hasStrength) {
-        syncDetectorRowErrorState(rows[i]);
-        continue;
-      }
-
-      if (hasName !== hasStrength) {
-        syncDetectorRowErrorState(rows[i]);
-        invalidRows.push(i + 1);
-        continue;
-      }
-
-      detectors.push({ detectorName: detectorName, signalStrength: signalStrength });
-    }
-
-    if (invalidRows.length > 0) {
-      throw new Error("감지기 " + invalidRows.join(", ") + "행은 발신기명과 감도세기를 모두 선택해야 합니다.");
-    }
-
+    var strength = String(detectorStrengthEl?.value || "").trim();
+    var detectors = originalDetectors.map(function (item) { return { ...item }; });
+    if (!detectors.length) return strength ? [{ detectorName: "", signalStrength: strength }] : [];
+    if (strength === String(detectors[0].signalStrength || "")) return detectors;
+    if (!strength && !detectors[0].detectorName) detectors.shift();
+    else detectors[0].signalStrength = strength;
     return detectors;
   }
 
@@ -775,6 +773,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
       id: String(baseObservation.id).trim(),
       place: place,
       bearCode: bearCode,
+      frequencyHz: readFrequency()?.hz ?? null,
+      frequencySlot: readFrequency()?.slot || null,
       owner: owner,
       lat: coordParsed.lat,
       lng: coordParsed.lng,
@@ -794,7 +794,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       lat = manualCoordinate ? manualCoordinate.lat : NaN;
       lng = manualCoordinate ? manualCoordinate.lng : NaN;
     }
-    var heading = parseHeadingNumber(isHeadingLocked ? lockedHeadingDeg : latestLive.heading);
+    var heading = parseHeadingNumber(latestLive.heading);
 
     if (!owner) {
       markCoreFieldError(regOwnerEl, "담당자를 입력해주세요.");
@@ -824,6 +824,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
       team_color: identity.team_color,
       place: place,
       bearCode: bearCode,
+      frequencyHz: readFrequency()?.hz ?? null,
+      frequencySlot: readFrequency()?.slot || null,
       owner: owner,
       lat: lat,
       lng: lng,
@@ -985,6 +987,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
     clearBoundaryLookup();
     clearManualPreview();
     if (obsRegFormEl) obsRegFormEl.reset();
+    setDetectorRows([]);
+    refreshFrequencyOptions(false);
     applyLastOwnerDefault();
     clearAllValidationErrors();
     renderEmptyDetectorState();
@@ -994,19 +998,15 @@ window.createObsRegisterModule = function createObsRegisterModule({
       latestLive.lng = null;
       latestLive.heading = DEFAULT_MANUAL_HEADING;
     }
-    isHeadingLocked = false;
-    lockedHeadingDeg = null;
     formMode = "create";
     syncGpsToggleModeUi();
     editingObservationId = null;
     editingRevision = null;
     suppressCloseCallback = false;
-    if (chkRegHeadingLock) chkRegHeadingLock.checked = false;
     if (registerTitleEl) registerTitleEl.textContent = "관측점 등록";
     if (btnRegSubmit) btnRegSubmit.textContent = "등록";
     if (btnRegCancel) btnRegCancel.textContent = "취소";
     if (btnGpsToggle) btnGpsToggle.disabled = false;
-    if (chkRegHeadingLock) chkRegHeadingLock.disabled = false;
     clearDetectorRowErrors();
     syncDetBtns();
     renderLiveFields();
@@ -1014,8 +1014,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
   // 주어진 감지기 배열로 감지기 입력 행을 재구성한다.
   function setDetectorRows(detectors) {
-    if (!detListEl) return;
-
     var normalized = Array.isArray(detectors)
       ? detectors.slice(0, MAX_DET).map(function(item) {
           return {
@@ -1034,28 +1032,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
           return !!(item.detectorName || item.signalStrength);
         })
       : [];
-
-    if (normalized.length === 0) {
-      renderEmptyDetectorState();
-      syncDetBtns();
-      return;
-    }
-
-    detListEl.innerHTML = "";
-    for (var i = 0; i < normalized.length; i += 1) {
-      var temp = document.createElement("tbody");
-      temp.innerHTML = DET_ROW_TEMPLATE;
-      var newRow = temp.querySelector(".det-row");
-      if (!newRow) continue;
-
-      var nameInput = newRow.querySelector(".det-name-input");
-      var strengthSelect = newRow.querySelector(".det-strength-select");
-      if (nameInput) nameInput.value = normalized[i].detectorName;
-      if (strengthSelect) strengthSelect.setAttribute("data-value", normalized[i].signalStrength);
-      detListEl.appendChild(newRow);
-    }
-    ensureDetectorRowAutocomplete();
-    syncDetBtns();
+    originalDetectors = normalized;
+    fillSelectOptions(detectorStrengthEl, DETECTOR_STRENGTH_OPTIONS, normalized[0]?.signalStrength || "");
   }
 
   // 현재 감지기 행 개수를 반환한다.
@@ -1083,6 +1061,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
     detListEl.appendChild(newRow);
     ensureDetectorRowAutocomplete();
     syncDetBtns();
+    syncEditRestoreButton();
   }
 
   function setDetectorsCollapsed(collapsed) {
@@ -1106,6 +1085,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       renderEmptyDetectorState();
     }
     syncDetBtns();
+    syncEditRestoreButton();
   }
 
   // 십진 좌표를 도분초 문자열로 변환한다.
@@ -1126,7 +1106,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
     var latValue = parseFiniteNumber(latestLive.lat);
     var lngValue = parseFiniteNumber(latestLive.lng);
     var hasCoord = Number.isFinite(latValue) && Number.isFinite(lngValue);
-    var headingToShow = isHeadingLocked ? lockedHeadingDeg : latestLive.heading;
+    var headingToShow = latestLive.heading;
 
     if (isManualInputMode && !hasCoord) {
       var defaultCoord = resolveDefaultManualCoordinate();
@@ -1197,19 +1177,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
     }
   }
 
-  // 방향각 고정 체크 상태를 반영하고 고정 기준 각도를 관리한다.
-  function setHeadingLock(nextState) {
-    isHeadingLocked = !!nextState;
-    if (isHeadingLocked) {
-      if (Number.isFinite(latestLive.heading)) {
-        lockedHeadingDeg = latestLive.heading;
-      }
-    } else {
-      lockedHeadingDeg = null;
-    }
-    renderLiveFields();
-  }
-
   // 등록 팝업 최소화/복원 상태를 토글하고 아이콘 상태를 동기화한다.
   function setPeekMode(nextState) {
     isPeekMode = !!nextState;
@@ -1230,6 +1197,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
   // 드래그 시작 좌표와 팝업 오프셋을 기록한다.
   function startDrag(clientX, clientY) {
     if (!registerBoxEl) return;
+    if (window.BearMobileDock?.isDocked?.()) return;
     var rect = registerBoxEl.getBoundingClientRect();
     // 드래그 중 width:auto 재계산으로 폭이 바뀌지 않도록 현재 폭을 고정한다.
     registerBoxEl.style.width = Math.round(rect.width) + "px";
@@ -1306,6 +1274,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
   // 팝업이 화면 밖으로 나가지 않도록 위치를 보정한다.
   function keepPopupInViewport(resetOnMobile) {
     if (!registerBoxEl) return;
+    if (window.BearMobileDock?.isDocked?.()) { clearInlinePosition(); return; }
 
     var isMobile = window.matchMedia && window.matchMedia("(max-width: 899px)").matches;
     if (isMobile) {
@@ -1362,28 +1331,21 @@ window.createObsRegisterModule = function createObsRegisterModule({
       latestLive.isGpsActive = payload.isGpsActive;
       // 외부 GPS 상태 변화를 토글 버튼 UI에 즉시 반영
       syncGpsToggleUi(latestLive.isGpsActive);
-      if (!latestLive.isGpsActive) {
-        isHeadingLocked = false;
-        lockedHeadingDeg = null;
-        if (chkRegHeadingLock) chkRegHeadingLock.checked = false;
-      }
     }
 
-    if (chkRegHeadingLock) chkRegHeadingLock.disabled = isManualEntryEnabled();
     renderLiveFields();
     if (!latestLive.isGpsActive) {
       emitManualPreview();
     }
+    syncEditRestoreButton();
   }
 
   // 토글 버튼의 시각적 상태(aria-pressed, 라벨)를 isOn 값에 맞게 동기화한다.
   function syncGpsToggleUi(isOn) {
     if (!btnGpsToggle) return;
     btnGpsToggle.setAttribute("aria-pressed", String(!!isOn));
-    btnGpsToggle.setAttribute("aria-label", isOn ? "내 위치 사용 중, 끄기" : "내 위치 사용 안 함, 켜기");
-    btnGpsToggle.title = isOn ? "내 위치 끄기" : "내 위치 켜기";
-    var labelEl = btnGpsToggle.querySelector(".obs-reg-gps-toggle__label");
-    if (labelEl) labelEl.textContent = isOn ? "내위치 ON" : "내위치 OFF";
+    btnGpsToggle.setAttribute("aria-label", isOn ? "GPS 사용 중, 끄기" : "GPS 사용 안 함, 켜기");
+    btnGpsToggle.title = isOn ? "GPS 끄기" : "GPS 켜기";
   }
 
   function isRegisterPopupVisible() {
@@ -1425,6 +1387,60 @@ window.createObsRegisterModule = function createObsRegisterModule({
     });
   }
 
+  function captureEditValues() {
+    return {
+      place: regPlaceEl ? regPlaceEl.value : "",
+      region: regAdminRegionEl ? regAdminRegionEl.value : "",
+      bear: regBearEl ? regBearEl.value : "",
+      frequency: regFrequencyEl ? regFrequencyEl.value : "",
+      coord: regCoordEl ? regCoordEl.value : "",
+      heading: regHeadingEl ? regHeadingEl.value : "",
+      lat: latestLive.lat, lng: latestLive.lng, liveHeading: latestLive.heading,
+      gps: !!latestLive.isGpsActive,
+      detectors: collectDetectorRows()
+    };
+  }
+
+  function syncEditRestoreButton() {
+    if (!btnRegisterRestore) return;
+    btnRegisterRestore.hidden = formMode !== "edit" || !editBaseline;
+    btnRegisterRestore.disabled = !editBaseline || isRestoringEdit || isSubmitting ||
+      JSON.stringify(captureEditValues()) === JSON.stringify(editBaseline);
+  }
+
+  async function restoreEditValues() {
+    if (!editBaseline || isRestoringEdit || isSubmitting) return;
+    var baseline = editBaseline;
+    var observationId = editingObservationId;
+    isRestoringEdit = true;
+    syncEditRestoreButton();
+    try {
+      if (latestLive.isGpsActive && typeof onGpsToggle === "function") await onGpsToggle();
+      if (editBaseline !== baseline || editingObservationId !== observationId || !isRegisterPopupVisible()) return;
+      if (latestLive.isGpsActive) return;
+      latestLive.lat = baseline.lat;
+      latestLive.lng = baseline.lng;
+      latestLive.heading = baseline.liveHeading;
+      if (regPlaceEl) regPlaceEl.value = baseline.place;
+      if (regBearEl) regBearEl.value = baseline.bear;
+      var originalFrequency = baseline.frequency ? JSON.parse(baseline.frequency) : null;
+      refreshFrequencyOptions(false, originalFrequency);
+      if (regCoordEl) regCoordEl.value = baseline.coord;
+      if (regHeadingEl) regHeadingEl.value = baseline.heading;
+      regionField.reset(baseline.region, Number(baseline.lat.toFixed(5)), Number(baseline.lng.toFixed(5)));
+      setDetectorRows(baseline.detectors);
+      clearAllValidationErrors();
+      clearDetectorRowErrors();
+      renderLiveFields();
+      emitManualPreview({ shouldFocus: true });
+      statusEl.textContent = "관측점 정보를 원래대로 되돌렸습니다.";
+      highlightStatusOnce();
+    } finally {
+      isRestoringEdit = false;
+      syncEditRestoreButton();
+    }
+  }
+
   function clearManualPreview() {
     if (typeof onManualPreview === "function") {
       onManualPreview(null);
@@ -1450,6 +1466,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
     
     renderLiveFields();
     emitManualPreview();
+    syncEditRestoreButton();
     
     return true;
   }
@@ -1457,7 +1474,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
   // 맵 드래그 회전으로 계산된 방향각을 수동 입력값으로 적용한다.
   function applyMapHeadingDegrees(headingDeg) {
     if (!isManualMapControlEnabled()) return false;
-    if (isHeadingLocked) return false;
 
     var parsedHeading = parseManualHeadingInput(headingDeg);
     if (!Number.isFinite(parsedHeading)) return false;
@@ -1469,6 +1485,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
     renderLiveFields();
     emitManualPreview();
+    syncEditRestoreButton();
     return true;
   }
 
@@ -1484,29 +1501,22 @@ window.createObsRegisterModule = function createObsRegisterModule({
     }
     refreshBoundary(coordParsed ? coordParsed.lat : null, coordParsed ? coordParsed.lng : null);
 
-    if (Number.isFinite(headingParsed) && !isHeadingLocked) {
+    if (Number.isFinite(headingParsed)) {
       latestLive.heading = headingParsed;
     }
 
     emitManualPreview();
   }
 
-  // 현재 고정된 방향각 값을 반환한다.
-  function getLockedHeading() {
-    return lockedHeadingDeg;
-  }
-
-  // 방향각 고정 여부를 반환한다.
-  function getHeadingLockState() {
-    return isHeadingLocked;
-  }
-
   // 등록 팝업을 열고 위치/UI 상태를 초기 표시로 맞춘다.
   function open() {
     clearSdrContext();
     clearBoundaryLookup();
+    void loadBearEntityCatalog();
     if (registerBoxEl) registerBoxEl.classList.remove("hidden");
     formMode = "create";
+    editBaseline = null;
+    syncEditRestoreButton();
     syncGpsToggleModeUi();
     clearAllValidationErrors();
     if (!latestLive.isGpsActive) {
@@ -1522,7 +1532,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
     applyMobileViewportSizing();
     keepPopupInViewport(true);
     if (updateRegistrationPreview) updateRegistrationPreview();
-    if (chkRegHeadingLock) chkRegHeadingLock.disabled = isManualEntryEnabled();
     renderLiveFields();
     emitManualPreview({ shouldFocus: true });
     statusEl.textContent = "🧭 관측점 등록(GPS ON 시 위치 자동 갱신)";
@@ -1545,6 +1554,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       open();
     }
     regBearEl.value = code;
+    refreshFrequencyOptions(false, { hz: hz, slot: context.frequencySlot || null });
     clearCoreFieldError(regBearEl);
     regBearEl.readOnly = false;
     if (btnBearFind) btnBearFind.disabled = false;
@@ -1609,6 +1619,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
     var currentTeam = window.BearTeamDisplay?.resolve(target) || target;
     updateTeamLabel(currentTeam.team_name || "미지정", currentTeam.team_color);
     if (regBearEl) regBearEl.value = String(target.bearCode || target.bear_code || "").trim();
+    refreshFrequencyOptions(false, target.frequency_hz == null ? null : { hz: Number(target.frequency_hz), slot: target.frequency_slot || null });
+    void loadBearEntityCatalog();
 
     latestLive.lat = Number(target.lat);
     latestLive.lng = Number(target.lng);
@@ -1618,13 +1630,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
     if (savedRegion != null && String(savedRegion).trim()) {
       regionField.reset(String(savedRegion), Number(latestLive.lat.toFixed(5)), Number(latestLive.lng.toFixed(5)));
     }
-
-    if (chkRegHeadingLock) {
-      chkRegHeadingLock.checked = false;
-      chkRegHeadingLock.disabled = isManualEntryEnabled();
-    }
-    isHeadingLocked = false;
-    lockedHeadingDeg = null;
 
     if (btnGpsToggle) {
       btnGpsToggle.disabled = false;
@@ -1650,11 +1655,15 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
     renderLiveFields();
     emitManualPreview({ shouldFocus: true });
+    editBaseline = captureEditValues();
+    syncEditRestoreButton();
     statusEl.textContent = "✏️ 관측점 정보를 수정하세요.";
   }
 
   // 등록 팝업을 숨기고 필요 시 폼 상태를 초기화한다.
   function hide(shouldReset) {
+    editBaseline = null;
+    syncEditRestoreButton();
     clearSdrContext();
     clearBoundaryLookup();
     closeBearPicker();
@@ -1679,6 +1688,11 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
   // 등록 팝업 관련 DOM 이벤트를 한 번에 바인딩한다.
   function bindEvents() {
+    if (btnRegisterRestore) btnRegisterRestore.addEventListener("click", function () { void restoreEditValues(); });
+    if (obsRegFormEl) {
+      obsRegFormEl.addEventListener("input", syncEditRestoreButton);
+      obsRegFormEl.addEventListener("change", syncEditRestoreButton);
+    }
     if (btnDetToggle) btnDetToggle.addEventListener("click", function () {
       setDetectorsCollapsed(btnDetToggle.getAttribute("aria-expanded") === "true");
     });
@@ -1788,10 +1802,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
       });
     }
 
-    if (chkRegHeadingLock) chkRegHeadingLock.addEventListener("change", function() {
-      setHeadingLock(chkRegHeadingLock.checked);
-    });
-
     if (regOwnerEl) {
       regOwnerEl.addEventListener("input", function() {
         clearCoreFieldError(regOwnerEl);
@@ -1812,9 +1822,11 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
     if (regBearEl) {
       regBearEl.addEventListener("input", function() {
+        refreshFrequencyOptions(true);
         clearCoreFieldError(regBearEl);
       });
       regBearEl.addEventListener("change", function() {
+        refreshFrequencyOptions(true);
         clearCoreFieldError(regBearEl);
       });
     }
@@ -1871,6 +1883,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
   // 모듈 초기 진입 시 이벤트/초기 UI를 세팅한다.
   function initialize() {
     bindEvents();
+    setDetectorRows([]);
     renderEmptyDetectorState();
     syncDetBtns();
     renderLiveFields();
@@ -1884,8 +1897,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
     openForEdit,
     hide,
     handleBackNavigation,
-    isHeadingLocked: getHeadingLockState,
-    getLockedHeading,
     updateLiveData,
     applyMapClickCoordinate,
     applyMapHeadingDegrees,

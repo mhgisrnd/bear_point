@@ -1,6 +1,41 @@
 #mobile-map-dock[hidden] { display: none !important; }
 body.bp-map-dock { --mobile-dock-height: 106px; --mobile-controls-height: 220px; --mobile-sheet-height: min(36dvh,340px); }
 body.bp-map-dock .panel-stack.panel-bottom-left { display: none !important; }
+/* 관측점 편집 중에는 같은 자리에 편집 패널을 표시한다. */
+body.bp-map-dock:has(#register-box:not(.hidden)) #mobile-map-dock { visibility: hidden; pointer-events: none; }
+body.bp-map-dock:has(#register-box:not(.hidden)) #analysis-dialog-overlay { visibility: hidden; pointer-events: none !important; }
+body.bp-map-dock #register-box:not(.hidden) { position: fixed; left: var(--safe-left,0px) !important; right: var(--safe-right,0px) !important; top: auto !important; bottom: var(--safe-bottom,0px) !important; width: auto !important; max-width: none !important; max-height: min(55dvh, 480px) !important; border-radius: 16px 16px 0 0; z-index: 22020; container: observation-editor / inline-size; }
+body.bp-tablet-dock #register-box:not(.hidden) { left: 8px !important; right: auto !important; top: var(--safe-top,0px) !important; bottom: var(--safe-bottom,0px) !important; width: calc(var(--bp-sidebar-w,420px) - 16px) !important; max-height: none !important; border-radius: 16px; }
+body.bp-map-dock #register-box .obs-register-header { padding: 8px 12px; cursor: default; }
+body.bp-map-dock #register-box #btn-register-peek { display:none; }
+body.bp-map-dock #register-box .obs-register-body { padding: 8px 12px; max-height: none !important; overflow-y: auto; }
+body.bp-map-dock #register-box .obs-reg-section:not(.obs-reg-section--detector) { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 12px; padding:10px; background:#f8fafc; border-color:#e1e9f2; }
+body.bp-map-dock #register-box .obs-reg-identity { order: -1; grid-column:1 / -1; }
+body.bp-map-dock #register-box .obs-reg-identity { --obs-identity-label-width: 62px; display: flex; padding: 0; gap: 6px; border: 0; background: transparent; }
+body.bp-map-dock #register-box .obs-reg-identity > .obs-reg-identity-label { flex: 0 0 62px; width: 62px; box-sizing: border-box; font-size: 13px; }
+body.bp-map-dock #register-box .obs-reg-identity .obs-reg-identity-owner { flex: 1 1 0; width: auto; height: var(--obs-register-input-height,30px); font-size: 13px; font-weight: 400; }
+body.bp-map-dock #register-box .obs-reg-identity-team { flex: 0 1 auto; width: auto; min-width: 0; margin: 0; padding: 0; gap: 6px; border: 0; }
+body.bp-map-dock #register-box .obs-reg-team-badge { min-width: 0; max-width: 100%; }
+body.bp-map-dock #register-box .obs-reg-team-badge .obs-reg-identity-team-input { width: 64px; max-width: 100%; }
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-identity > .obs-reg-identity-label,
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-identity .obs-reg-identity-owner { font-size: var(--bp-large-text); }
+body.bp-map-dock #register-box .obs-reg-heading-row { order: 1; }
+body.bp-map-dock #register-box .obs-reg-coordinate-row { order: 2; }
+body.bp-map-dock #register-box .obs-reg-extra { order: 3; grid-column:1 / -1; }
+body.bp-map-dock #register-box .obs-reg-row { min-width:0; }
+body.bp-map-dock #register-box .obs-reg-heading-field { min-width:0; }
+body.bp-map-dock #register-box .obs-reg-input { border-color:#cbd9e8; background:#fff; }
+body.bp-map-dock #register-box .obs-reg-input--gps { background:#f1f5f9; }
+body.bp-map-dock #register-box .obs-reg-section--detector { margin-top:6px; border-color:#e1e9f2; }
+@container observation-editor (min-width: 560px) {
+  body.bp-map-dock #register-box .obs-reg-section:not(.obs-reg-section--detector) { grid-template-columns:minmax(0, 180px) minmax(0, 1fr); }
+  body.bp-map-dock #register-box .obs-reg-identity-team { flex:0 0 110px; width:110px; justify-content:flex-end; }
+  body.bp-map-dock #register-box .obs-reg-coordinate-row .obs-reg-gps-toggle-row { width:110px; display:flex; justify-content:flex-start; }
+  body.bp-map-dock #register-box .obs-reg-heading-row { grid-column:1; grid-row:2; }
+  body.bp-map-dock #register-box .obs-reg-coordinate-row { grid-column:2; grid-row:2; align-self:start; grid-template-columns:42px minmax(0,1fr) auto; }
+  body.bp-map-dock #register-box .obs-reg-coordinate-row > .obs-reg-label { width:auto; min-width:0; }
+}
+body.bp-map-dock #register-box .obs-reg-footer { flex:0 0 auto; }
 body.bp-map-dock #mobile-map-dock { position: fixed; left: var(--safe-left,0px); right: var(--safe-right,0px); bottom: 0; display: flex; flex-direction: column; max-height: calc(var(--mobile-sheet-height) + 64px + var(--safe-bottom,0px)); padding-bottom: var(--safe-bottom,0px); z-index: 10000; border: 1px solid #dce4ed; border-bottom: 0; border-radius: 17px 17px 0 0; background: #fff; box-shadow: 0 -4px 22px #142a4020; color: #243c56; font: 12px/1.4 system-ui,sans-serif; box-sizing: border-box; overflow: hidden; }
 .mobile-dock-head { display: flex; flex: 0 0 auto; align-items: center; min-height: 42px; padding: 6px 10px 3px; gap: 6px; position: relative; }
 .mobile-dock-fold { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 32px; padding: 5px 4px; border: 0; color: inherit; background: none; text-align: left; font: inherit; cursor: pointer; }

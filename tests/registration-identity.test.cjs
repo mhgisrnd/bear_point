@@ -11,7 +11,7 @@ function setup(native) {
   vm.runInNewContext(fs.readFileSync('public/js/db/sqlite-migrations.js','utf8'),config);
   db.exec('CREATE TABLE observations (id TEXT PRIMARY KEY,bear_code TEXT,owner TEXT,place TEXT,admin_region TEXT,lat REAL,lng REAL,heading REAL,detectors_json TEXT,created_at TEXT,updated_at TEXT)');
   const migrations=config.window.BearSQLiteConfig.migrations;
-  for(const version of [7,8,11,13,14,16,17,18,19,20]) for(const sql of migrations[version])db.exec(sql);
+  for(const version of [7,8,11,13,14,16,17,18,19,20,21]) for(const sql of migrations[version])db.exec(sql);
   let transport=async()=>{throw new Error('offline');};
   const win={Capacitor:{isNativePlatform:()=>native,Plugins:{CapacitorSQLite:{
     run:async({statement,values})=>({changes:{changes:db.prepare(statement).run(...values).changes}}),
@@ -90,7 +90,7 @@ test('observation payload uses fixed profile identity instead of an editable own
   const source=fs.readFileSync('public/js/obs/obsRegister.js','utf8');
   const start=source.indexOf('  function buildObservationPayload('),end=source.indexOf('\n  //',start);
   const context=vm.createContext({regPlaceEl:{value:'Site'},regOwnerEl:{value:'Tampered'},regBearEl:{value:'KF-58'},latestLive:{lat:35,lng:127,heading:90},
-    isManualEntryEnabled:()=>false,parseFiniteNumber:Number,parseHeadingNumber:Number,isHeadingLocked:false,generateObservationId:()=> 'id'});
+    isManualEntryEnabled:()=>false,parseFiniteNumber:Number,parseHeadingNumber:Number,isHeadingLocked:false,generateObservationId:()=> 'id',readFrequency:()=>null});
   vm.runInContext(source.slice(start,end),context);
   const value=context.buildObservationPayload({owner:'Configured staff',team_id:'regional',team_name:'광역팀',team_color:'#9333EA'});
   assert.equal(value.owner,'Configured staff');assert.equal(value.team_id,'regional');

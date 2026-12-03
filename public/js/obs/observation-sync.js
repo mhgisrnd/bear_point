@@ -82,6 +82,7 @@
     return { id: row.id, bear_code: row.bear_code, owner: row.owner, place: row.place,
       team_id: row.team_id || null, team_name: row.team_name || null, team_color: row.team_color || null,
       admin_region: row.admin_region || null, lat: Number(row.lat), lng: Number(row.lng), heading: ((Number(row.heading) % 360) + 360) % 360,
+      frequency_hz: row.frequency_hz == null ? null : Number(row.frequency_hz), frequency_slot: row.frequency_slot || null,
       detectors: typeof row.detectors_json === "string" ? JSON.parse(row.detectors_json || "[]") : row.detectors_json || [],
       created_at: row.created_at && /Z$|[+]\d\d:\d\d$/.test(row.created_at) ? row.created_at : String(row.created_at || "").replace(" ", "T") + "Z" };
   }
@@ -113,6 +114,7 @@
       team_name: (original ? original.team_name : observation.team_name) || null,
       team_color: (original ? original.team_color : observation.team_color) || null,
       admin_region: observation.adminRegion || null, lat: observation.lat, lng: observation.lng,
+      frequency_hz: observation.frequencyHz ?? null, frequency_slot: observation.frequencySlot || null,
       heading: observation.heading, detectors_json: JSON.stringify(detectors || []),
       updated_at: new Date().toISOString(), share_state: original?.share_state === "conflict" ? "conflict" : "local", sync_error: null,
       sync_mutation_id: newMutationId() };
@@ -139,7 +141,7 @@
   function sameContent(local, remote) {
     const data = payload(local);
     const detectors = typeof remote.detectors_json === "string" ? JSON.parse(remote.detectors_json || "[]") : remote.detectors_json || [];
-    return ["bear_code", "owner", "place", "admin_region", "lat", "lng", "heading", "team_id", "team_name", "team_color"].every(key => (data[key] ?? null) === (remote[key] ?? null)) && JSON.stringify(data.detectors) === JSON.stringify(detectors);
+    return ["bear_code", "owner", "place", "admin_region", "lat", "lng", "heading", "team_id", "team_name", "team_color", "frequency_slot"].every(key => (data[key] ?? null) === (remote[key] ?? null)) && (data.frequency_hz ?? null) === (remote.frequency_hz == null ? null : Number(remote.frequency_hz)) && JSON.stringify(data.detectors) === JSON.stringify(detectors);
   }
   async function recordConflict(id, remote) {
     await patch(id, { share_state: "conflict", conflict_json: JSON.stringify(remote), sync_error: remote.deleted ? "서버에서 삭제된 관측점입니다. 로컬 수정본은 유지됩니다." : "다른 수정 사항이 있습니다. 내용을 비교해주세요." });
@@ -163,6 +165,7 @@
       team_name: remote.team_name === undefined ? local?.team_name || null : remote.team_name,
       team_color: remote.team_color === undefined ? local?.team_color || null : remote.team_color,
       admin_region: remote.admin_region, lat: Number(remote.lat), lng: Number(remote.lng), heading: Number(remote.heading),
+      frequency_hz: remote.frequency_hz == null ? null : Number(remote.frequency_hz), frequency_slot: remote.frequency_slot || null,
       detectors_json: detectors, created_at: remote.created_at, updated_at: remote.updated_at,
       share_state: "shared", shared_at: remote.uploaded_at, server_version: remote.server_version,
       server_deleted: remote.deleted ? 1 : 0, sync_error: null, sync_mutation_id: null, conflict_json: null };
@@ -176,7 +179,7 @@
     // before adopting the immutable canonical server record.
     if (local && acknowledged && local.share_state !== "shared") {
       const old = payload(local);
-      const differs = ["bear_code", "owner", "place", "admin_region", "lat", "lng", "heading", "team_id", "team_name", "team_color"].some(key => old[key] !== fields[key]) || JSON.stringify(old.detectors) !== detectors;
+      const differs = ["bear_code", "owner", "place", "admin_region", "lat", "lng", "heading", "team_id", "team_name", "team_color", "frequency_hz", "frequency_slot"].some(key => (old[key] ?? null) !== (fields[key] ?? null)) || JSON.stringify(old.detectors) !== detectors;
       if (differs) fields.unshared_backup = JSON.stringify(local);
     }
     if (local) await patch(remote.id, fields);
@@ -224,6 +227,7 @@
       changed();
       const updating = Number(row.server_version) > 0;
       const result = await request(updating ? "/" + encodeURIComponent(id) + "/revisions" : "", { method: "POST", body: JSON.stringify({ ...payload(row), ...(updating ? { server_version: Number(row.server_version), mutation_id: row.sync_mutation_id } : {}) }) });
+      if (row.frequency_hz != null && result.item.frequency_hz === undefined) throw new Error("서버가 주파수 저장을 지원하지 않아 로컬 기록을 유지합니다. 서버 업데이트 후 다시 공유해주세요.");
       if (!updating && result.alreadyExists && (!sameContent(row, result.item) || result.item.deleted)) {
         await recordConflict(id, result.item);
         return { ok: false, conflict: true, message: "이미 공유된 내용과 수정본이 다릅니다. 내용을 비교해주세요." };

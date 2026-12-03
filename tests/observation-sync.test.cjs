@@ -19,6 +19,7 @@ function fixture(native = false) {
   config.BearSQLiteConfig.migrations[16].forEach(sql => db.exec(sql));
   // Older rows keep null team values when upgrading.
   config.BearSQLiteConfig.migrations[18].filter(sql => sql.startsWith("ALTER TABLE observations ")).forEach(sql => db.exec(sql));
+  config.BearSQLiteConfig.migrations[21].forEach(sql => db.exec(sql));
   let transport = async () => { throw new Error("offline"); };
   function boot(runtimeConfig = {}, cleanup) {
     const window = { Capacitor: { isNativePlatform: () => native, Plugins: { CapacitorSQLite: {
@@ -319,4 +320,29 @@ test("administrator PATCH/DELETE remain protected; app revisions use their own v
     assert.equal(conflict.status, 409);
     assert.equal((await conflict.json()).item.server_version, 2);
   } finally { await new Promise(resolve => server.close(resolve)); }
+});
+for (const native of [false, true]) test(`observation frequency survives local save and server acknowledgement (${native ? 'SQLite' : 'web'})`, async () => {
+  const f = fixture(native), api = f.boot();
+  const item = { ...draft(), frequencyHz: 150123000, frequencySlot: 'B' };
+  await api.saveDraft(item, []);
+  let row = await api.find(item.id);
+  assert.equal(row.frequency_hz, 150123000); assert.equal(row.frequency_slot, 'B');
+  f.setTransport(async (url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.frequency_hz, 150123000); assert.equal(body.frequency_slot, 'B');
+    return response({ item: remote({ frequency_hz: '150123000', frequency_slot: 'B' }) });
+  });
+  assert.equal((await api.upload(item.id)).ok, true);
+  row = await api.find(item.id);
+  assert.equal(row.frequency_hz, 150123000); assert.equal(row.frequency_slot, 'B');
+});
+
+test('older server acknowledgement cannot discard a locally recorded frequency', async () => {
+  const f = fixture(false), api = f.boot();
+  await api.saveDraft({...draft(),frequencyHz:150123000,frequencySlot:'A'}, []);
+  f.setTransport(async () => response({item:remote()}));
+  const result = await api.upload('obs-test');
+  assert.equal(result.ok, false);
+  assert.match(result.message, /주파수 저장/);
+  assert.equal((await api.find('obs-test')).frequency_hz, 150123000);
 });

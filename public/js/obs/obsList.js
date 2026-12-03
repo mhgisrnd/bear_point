@@ -78,7 +78,9 @@ window.createObsListModule = function createObsListModule({
         const rows = typeof value === "string" ? JSON.parse(value || "[]") : value || [];
         return rows.map(row => [row.detectorName, row.signalStrength].filter(Boolean).join(" · ")).join(", ") || "-";
       };
+      const frequency = row => row.frequency_hz == null ? "-" : (row.frequency_slot ? row.frequency_slot + " 발신기 · " : "") + window.BearSdrAnimals.formatHz(Number(row.frequency_hz)) + " MHz";
       const fields = [["코드", local.bear_code, remote.bear_code], ["명칭", local.place, remote.place],
+        ["주파수", frequency(local), frequency(remote)],
         ["담당자", local.owner, remote.owner], ["위치", local.admin_region, remote.admin_region],
         ["위도", local.lat, remote.lat], ["경도", local.lng, remote.lng], ["방향각", local.heading, remote.heading],
         ["감지기", detectors(local.detectors_json), detectors(remote.detectors_json)]];
@@ -386,10 +388,10 @@ window.createObsListModule = function createObsListModule({
       .filter(det => det && (det.detectorName || det.signalStrength)).slice(0, 3);
     if (!rows.length) return '<tr><th scope="row">감지기</th><td>-</td></tr>';
     return rows.map((det, index) => {
-      const name = escapeHtml(det.detectorName || "-");
+      const name = det.detectorName ? escapeHtml(det.detectorName) : "";
       const strength = escapeHtml(det.signalStrength || "-");
       const label = "감지기" + (rows.length > 1 ? " " + (index + 1) : "");
-      return `<tr><th scope="row">${label}</th><td><div class="obs-detail-detector"><span class="obs-detail-value" title="${name}">${name}</span><span class="obs-detail-strength">감도 ${strength}</span></div></td></tr>`;
+      return `<tr><th scope="row">${label}</th><td><div class="obs-detail-detector">${name ? `<span class="obs-detail-value" title="${name}">${name}</span>` : ""}<span class="obs-detail-strength">감도 ${strength}</span></div></td></tr>`;
     }).join("");
   }
 
@@ -410,6 +412,7 @@ window.createObsListModule = function createObsListModule({
         <div class="obs-detail-frame">
           <table class="obs-detail-table" aria-label="관측점 상세 정보"><tbody>
             ${row("코드", item && item.bearCode || "-")}
+            ${row("주파수", item && item.frequencyHz != null ? (item.frequencySlot ? item.frequencySlot + " 발신기 · " : "") + window.BearSdrAnimals.formatHz(Number(item.frequencyHz)) + " MHz" : "-")}
             <tr><th scope="row">담당자</th><td><div class="obs-detail-registrar"><span class="obs-detail-registrar-name">${escapeHtml(item && item.owner || "미지정")}</span><span class="obs-detail-team-badge" title="${teamName}" aria-label="소속 팀 ${teamName}" style="--team-color:${teamColor};--team-background:${teamColor}18;--team-border:${teamColor}55"><i aria-hidden="true"></i><span>${teamName}</span></span></div></td></tr>
             ${row("위치", item && item.adminRegion)}
             <tr><th scope="row">좌표·방향</th><td><div class="obs-detail-coordinate-row"><span class="obs-detail-value obs-detail-value--mono">${escapeHtml(formatCoordinate(item && item.lat))}, ${escapeHtml(formatCoordinate(item && item.lng))}</span><span class="obs-detail-heading" title="방향각">${heading}</span></div></td></tr>
@@ -483,6 +486,8 @@ window.createObsListModule = function createObsListModule({
       syncError: row.sync_error || "",
       unsharedBackup: row.unshared_backup || null,
       bearCode,
+      frequencyHz: row.frequency_hz == null ? (row.frequencyHz ?? null) : Number(row.frequency_hz),
+      frequencySlot: row.frequency_slot || row.frequencySlot || null,
       owner,
       team_id: row.team_id || null,
       team_name: row.team_name || null,
