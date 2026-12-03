@@ -2806,6 +2806,7 @@
 
   const analysisPreviewSource = new ol.source.Vector();
   let analysisDistanceOrigin = null, analysisDistanceHandle = null, analysisDistanceAngle = 0;
+  let analysisSinglePointHandle = null, analysisSinglePointDirection = null;
   let previewDashOffset = 0;
   let previewArrowPulse = 0;
   let previewRayAnimationActive = false;
@@ -2818,6 +2819,11 @@
         return new ol.style.Style({ image: new ol.style.Circle({ radius: 15,
           fill: new ol.style.Fill({ color: '#2563eb' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 }) }),
           text: new ol.style.Text({ text: '↔', font: 'bold 16px sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }) }) });
+      }
+
+      if (kind === "preview-single-point") {
+        return new ol.style.Style({ image: new ol.style.Circle({ radius: 9,
+          fill: new ol.style.Fill({ color: '#2563eb' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 }) }) });
       }
 
       if (kind === "preview-radius") {
@@ -4722,7 +4728,7 @@
   }
 
   let mapGesturePointerId = null;
-  let mapGestureMode = null; // null | coord-drag | heading-drag | analysis-distance
+  let mapGestureMode = null; // null | coord-drag | heading-drag | analysis-distance | analysis-single-point
   let mapGestureDidMove = false;
   let suppressManualPreviewAutoCenterUntil = 0;
   let suppressManualMapClickUntil = 0;
@@ -4827,10 +4833,22 @@
     }
   }
 
+  function analysisSinglePointDistance(origin, coordinate, direction) {
+    return (coordinate[0] - origin[0]) * direction[0] + (coordinate[1] - origin[1]) * direction[1];
+  }
+
   map.on("pointerdown", function (event) {
     stopManualMapGesture();
     if (event.activePointers?.length > 1 || (event.originalEvent?.altKey && event.originalEvent?.shiftKey)) return;
     const handlePixel = analysisDistanceHandle && map.getPixelFromCoordinate(analysisDistanceHandle);
+    const pointPixel = analysisSinglePointHandle && map.getPixelFromCoordinate(analysisSinglePointHandle);
+    if (!currentEditingObservationId && pointPixel && event.pixel && Math.hypot(event.pixel[0] - pointPixel[0], event.pixel[1] - pointPixel[1]) <= 26) {
+      mapGesturePointerId = Number.isFinite(event.pointerId) ? event.pointerId : null;
+      mapGestureMode = 'analysis-single-point';
+      setMapDragPanEnabled(false);
+      event.originalEvent?.preventDefault?.();
+      return;
+    }
     if (!currentEditingObservationId && handlePixel && event.pixel && Math.hypot(event.pixel[0] - handlePixel[0], event.pixel[1] - handlePixel[1]) <= 26) {
       mapGesturePointerId = Number.isFinite(event.pointerId) ? event.pointerId : null;
       mapGestureMode = 'analysis-distance';
@@ -4870,12 +4888,14 @@
     if (mapGesturePointerId !== null && Number.isFinite(event.pointerId) && event.pointerId !== mapGesturePointerId) return;
     if (!mapGestureMode) return;
 
-    if (mapGestureMode === 'analysis-distance') {
+    if (mapGestureMode === 'analysis-distance' || mapGestureMode === 'analysis-single-point') {
       if (!analysisDistanceOrigin || !Array.isArray(event.coordinate)) { stopManualMapGesture(); return; }
       const dx = event.coordinate[0] - analysisDistanceOrigin[0], dy = event.coordinate[1] - analysisDistanceOrigin[1];
-      const distance = Math.hypot(dx, dy);
+      const distance = mapGestureMode === 'analysis-single-point' && analysisSinglePointDirection
+        ? analysisSinglePointDistance(analysisDistanceOrigin, event.coordinate, analysisSinglePointDirection)
+        : Math.hypot(dx, dy);
       if (distance >= 1) {
-        analysisDistanceAngle = Math.atan2(dy, dx);
+        if (mapGestureMode === 'analysis-distance') analysisDistanceAngle = Math.atan2(dy, dx);
         obsListModule?.setAnalysisDistanceFromMap?.(distance);
         mapGestureDidMove = true;
       }
@@ -6287,13 +6307,15 @@
     analysisPreviewSource.clear();
     analysisDistanceOrigin = null;
     analysisDistanceHandle = null;
+    analysisSinglePointHandle = null;
+    analysisSinglePointDirection = null;
     previewRayAnimationActive = false;
     analysisViewportExtent = null;
   }
 
   let analysisViewportExtent = null;
   function fitAnalysisViewport({ duration = 250 } = {}) {
-    if (!analysisViewportExtent || mapGestureMode === 'analysis-distance') return;
+    if (!analysisViewportExtent || mapGestureMode === 'analysis-distance' || mapGestureMode === 'analysis-single-point') return;
     view.cancelAnimations();
     view.fit(analysisViewportExtent, {
       padding: window.BearAnalysisSheet?.getMapPadding() || [80, 80, 80, 80],
@@ -6316,6 +6338,7 @@
 
     const rayEndPoints = []; // 교차점 계산용 광선 끝점
     const origins = [], intersections = [];
+    const isSingleObservation = previewPayload.sourceObservations.length === 1;
 
     previewPayload.sourceObservations.forEach(function (obs) {
       if (!obs || !Number.isFinite(obs.lat) || !Number.isFinite(obs.lng)) return;
@@ -6352,9 +6375,13 @@
       const arrowFeature = new ol.Feature({
         geometry: new ol.geom.Point(end)
       });
-      arrowFeature.set("kind", "preview-arrow");
+      arrowFeature.set("kind", isSingleObservation ? "preview-single-point" : "preview-arrow");
       arrowFeature.set("angleRad", rad);
       analysisPreviewSource.addFeature(arrowFeature);
+      if (isSingleObservation && !currentEditingObservationId) {
+        analysisSinglePointHandle = end;
+        analysisSinglePointDirection = [Math.sin(rad), Math.cos(rad)];
+      }
       hasRayFeature = true;
     });
 
