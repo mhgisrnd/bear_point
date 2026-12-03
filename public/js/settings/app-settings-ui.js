@@ -213,6 +213,13 @@
     dialog.querySelector("#app-settings-tracking-tab").disabled = !loaded;
   }
   let loaded = false, required = true, saving = false, refreshing = false, selection = "", closing = false, deferred = false;
+  let startupConfirmation = false, startupCheckStarted = false;
+  const profileIntro = form.querySelector('.app-settings-intro');
+  function setStartupConfirmation(active) {
+    startupConfirmation = !!active;
+    dialog.dataset.startupConfirmation = String(startupConfirmation);
+    profileIntro.textContent = startupConfirmation ? "이번에 사용할 담당자와 소속 팀을 확인해주세요." : "담당자 이름과 소속 팀을 설정해주세요.";
+  }
   function paintDisplaySize() {
     const size = store.snapshot().displaySize;
     const display = document.documentElement.dataset;
@@ -249,20 +256,29 @@
         const accepted = window.__bpShowConfirmDialog ? await window.__bpShowConfirmDialog(options) : window.confirm(options.message);
         if (!accepted) return false;
         deferred = true;
+      } else if (startupConfirmation) {
+        const profile = store.snapshot().profile;
+        try { await store.identity(); }
+        catch (error) { message.textContent = error.message; return false; }
+        const options = { title: "담당자·팀 확인", message: "저장된 담당자와 팀으로 시작하시겠습니까?", detail: `${profile.owner} · ${profile.team_name}`, confirmText: "그대로 시작", cancelText: "계속 확인" };
+        const accepted = window.__bpShowConfirmDialog ? await window.__bpShowConfirmDialog(options) : window.confirm(options.message + "\n" + options.detail);
+        if (!accepted) return false;
       }
+      setStartupConfirmation(false);
       hideSettings(); trigger.focus(); return true;
     } finally { closing = false; }
   }
-  async function open() {
+  async function open(options = {}) {
     if (window.BearStartupReady) await window.BearStartupReady;
-    if (!dialog.hidden) { await close(); return; }
+    if (!dialog.hidden) { if (!options.startup) await close(); return; }
+    setStartupConfirmation(!!options.startup);
     message.textContent = "";
     displayMessage.textContent = "";
     required = !store.snapshot().profile;
     paintCloseButtons();
     selectedTab = tabs[0];
-    selectCategory(categories[0], required ? "detail" : "items");
-    saveButton.textContent = required ? "저장하고 시작" : "저장";
+    selectCategory(categories[0], required || startupConfirmation ? "detail" : "items");
+    saveButton.textContent = startupConfirmation && !required ? "확인완료" : required ? "저장하고 시작" : "저장";
     const profile = store.snapshot().profile;
     form.elements.owner.value = profile?.owner || "";
     selection = profile?.team_id || "";
@@ -300,11 +316,21 @@
       paintDirection();
       paintDisplaySize();
       paintCloseButtons();
-      saveButton.textContent = required ? "저장하고 시작" : "저장";
+      saveButton.textContent = startupConfirmation && !required ? "확인완료" : required ? "저장하고 시작" : "저장";
       trigger.dataset.required = String(!state.profile);
       trigger.title = state.profile ? `${state.profile.owner} · ${state.profile.team_name} 설정` : "담당자·팀 설정";
       if (state.profile) window.dispatchEvent(new CustomEvent("bearpoint:profile-changed", { detail: state.profile }));
-      if (!state.profile) {
+      if (!startupCheckStarted) {
+        startupCheckStarted = true;
+        if (dialog.hidden && !deferred) await open({ startup: true });
+        else if (!dialog.hidden) {
+          setStartupConfirmation(true);
+          selectedTab = tabs[0]; selectCategory(categories[0], "detail");
+          form.elements.owner.value = state.profile?.owner || ""; selection = state.profile?.team_id || "";
+          saveButton.textContent = state.profile ? "확인완료" : "저장하고 시작";
+          paintTeams();
+        }
+      } else if (!state.profile) {
         if (dialog.hidden && !deferred) await open();
         else paintTeams();
       } else if (!dialog.hidden) {
@@ -365,12 +391,14 @@
       const profile = await store.save(form.elements.owner.value, selection);
       required = false; trigger.dataset.required = "false"; trigger.title = `${profile.owner} · ${profile.team_name} 설정`;
       window.dispatchEvent(new CustomEvent("bearpoint:profile-changed", { detail: profile }));
+      setStartupConfirmation(false);
       hideSettings(); trigger.focus();
     } catch (error) { message.textContent = "설정을 저장하지 못했습니다. " + error.message; }
     finally { saving = false; refreshButton.disabled = false; form.querySelectorAll("input").forEach(input => { input.disabled = false; }); paintTeams(); }
   });
   function handleBack() {
     if (dialog.hidden) return false;
+    if (startupConfirmation) { void close(); return true; }
     if (dialog.dataset.settingsView === "detail" && backButton.getClientRects().length) {
       selectTab(selectedTab, "items"); selectedTab.focus();
     } else void close();

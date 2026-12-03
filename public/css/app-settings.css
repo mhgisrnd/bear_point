@@ -53,6 +53,8 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
 .app-settings-head h2 { margin: 0; font-size: 20px; letter-spacing: -.6px; }
 .app-settings-close { border: 0; background: #f0f4f8; border-radius: 9px; color: #64768a; width: 36px; height: 36px; font-size: 24px; cursor: pointer; }
 .app-settings-layout { display: grid; grid-template-columns: clamp(96px, 16%, 124px) clamp(104px, 15%, 124px) minmax(0, 1fr); flex: 1; min-height: 0; }
+.app-settings-dialog--navigation[data-startup-confirmation="true"] .app-settings-layout { grid-template-columns: minmax(0, 1fr); }
+.app-settings-dialog--navigation[data-startup-confirmation="true"] :is(.app-settings-categories, .app-settings-subnav, .app-settings-back) { display:none; }
 .app-settings-categories, .app-settings-subnav { min-width: 0; padding: 12px 8px; border-inline-end: 1px solid #dce6eb; overflow-y: auto; overscroll-behavior: contain; }
 .app-settings-categories { display: flex; flex-direction: column; gap: 4px; background: #edf3f6; }
 .app-settings-subnav { background: #f8fafb; }
@@ -217,6 +219,7 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
   }
 }
 @container app-settings (max-width: 520px) {
+  .app-settings-dialog--navigation[data-settings-view=items] .app-settings-tab[aria-selected=true] { border-color:transparent; background:transparent; color:#3b5263; font-weight:600; }
   .app-settings-layout { grid-template-columns: clamp(78px, 23%, 108px) minmax(0, 1fr); }
   .app-settings-categories { padding-inline: 5px; }
   .app-settings-category { padding-inline: 4px; text-align: center; word-break: keep-all; }
