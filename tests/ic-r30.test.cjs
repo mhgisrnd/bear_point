@@ -60,7 +60,7 @@ test('Bluetooth receive mode is inside collapsed USB-style advanced settings', (
   const css = fs.readFileSync('public/css/sdr-diagnostics.css', 'utf8');
   assert.match(css, /\[data-updating="true"\] \[data-bt-fields\]:disabled,[\s\S]*?opacity: 1/);
 });
-function setup(native = true) {
+function setup(native = true, selectionApi = null) {
   const dialog = new Element(); dialog.open = true;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; };
@@ -107,6 +107,7 @@ function setup(native = true) {
     ] }) },
     BearSdrRegistration: { open(context, back) { registered = context; returned = back; return registrationResult; } }
   };
+  if (selectionApi) Object.assign(window.BearSdrAnimals, selectionApi);
   vm.runInNewContext(fs.readFileSync('public/js/sdr/frequency-controls.js', 'utf8') + '\n' +
     fs.readFileSync('public/js/sdr/spectrum.js', 'utf8') + '\n' +
     fs.readFileSync('public/js/sdr/diagnostic-logs.js', 'utf8') + '\n' +
@@ -467,6 +468,20 @@ test('selecting an animal tunes with ACK/readback before registration and reuses
   assert.equal(ui.registration().mode, 'CW');
   assert.equal(ui.dialog.open, false);
   ui.back(); assert.equal(ui.dialog.open, true);
+});
+test('Bluetooth reconnect restores only the previously chosen matching slot for registration', async () => {
+  const memory=new Map(),root={localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}};
+  vm.runInNewContext(fs.readFileSync('public/js/sdr/animal-catalog.js','utf8'),{window:root});
+  const {rememberSelection,restoreSelection,clearSelection}=root.BearSdrAnimals;
+  const ui=setup(true,{rememberSelection,restoreSelection,clearSelection});await ui.connect();
+  await ui.node('animals').children[0].children[1].children[0].click();
+  ui.emit({state:'idle',measurement:null,error:''});
+  ui.emit({state:'connected',measurement:ui.reading(149000000),error:''});
+  assert.doesNotMatch(ui.node('target').textContent,/KF-110/);
+  ui.emit({state:'connected',measurement:ui.reading(148241500),error:''});
+  assert.match(ui.node('target').textContent,/KF-110/);
+  await ui.node('register').click();
+  assert.equal(ui.registration().bearCode,'KF-110');assert.equal(ui.registration().frequencySlot,'A');
 });
 test('out-of-range manual tuning, physical radio retuning and disconnect invalidate the registration target', async () => {
   const ui = setup(); await ui.connect();

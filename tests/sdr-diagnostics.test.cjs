@@ -34,6 +34,25 @@ const animalCatalog = () => ({formatHz:hz=>String(hz/1e6),load:async()=>({notice
   {id:'2',code:'KF-112',frequencies:[]}
 ]})});
 
+test('USB reconnect restores the explicitly selected matching animal and slot',async()=>{
+  const values=new Map(),storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const root={localStorage:storage};vm.runInNewContext(fs.readFileSync('public/js/sdr/animal-catalog.js','utf8'),{window:root});
+  const {rememberSelection,restoreSelection,clearSelection}=root.BearSdrAnimals;
+  const catalog=animalCatalog();Object.assign(catalog,{rememberSelection,restoreSelection,clearSelection});
+  const ui=setup(true,'injected',false,catalog,storage);ui.device.hasPermission=true;
+  await ui.trigger.click();await ui.button().click();await tick();
+  await ui.dialog.querySelector('[data-animal-list]').children[0].children[2].children[0].click();
+  await ui.dialog.querySelector('[data-disconnect]').click();
+  ui.dialog.querySelector('[data-frequency]').value='149';ui.dialog.querySelector('[data-frequency]').events.input();
+  await ui.button().click();await tick();
+  ui.state.backgroundReceiving=true;ui.state.receptionState='receiving';ui.state.fixedResultAvailable=true;
+  ui.state.reception={mode:'cw',frequencyHz:148241500,listenFrequencyHz:148241500,hasSamples:true,powerDbfs:-56};ui.emit();
+  assert.match(ui.dialog.querySelector('[data-animal-target]').textContent,/KF-110/);
+  let data;ui.window.BearSdrRegistration={open:value=>{data=value;return true;}};
+  await ui.dialog.querySelector('[data-register-observation]').click();
+  assert.equal(data.bearCode,'KF-110');assert.equal(data.frequencySlot,'A');assert.equal(data.frequencyHz,148241500);
+});
+
 test('USB reception moves to the monitor stage without repeatedly scrolling',async()=>{
   const ui=setup();ui.device.hasPermission=true;
   await ui.trigger.click();

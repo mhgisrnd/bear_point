@@ -342,6 +342,8 @@
     const live = current?.receptionState === "receiving";
     const receivedHz = current?.reception?.listenFrequencyHz || current?.reception?.frequencyHz;
     selectedAnimal = item; selectedAnimalHz = hz;
+    const selectedSlot = item.frequencies.find(f => f.hz === hz)?.slot;
+    window.BearSdrAnimals?.rememberSelection?.('usb', item.code, selectedSlot, hz);
     finishAnimalSearch();
     frequency.value = String(hz / 1e6); setFrequencyEditing(false); updateWindow();
     if (!live || receivedHz === hz) revealSignal(tuningPane);
@@ -352,6 +354,12 @@
     // A changed tuning value must not retain the previous registration target.
     if (selectedAnimal && !animalMatchesFrequency()) {
       selectedAnimal = null; selectedAnimalHz = null;
+    }
+    const restoreHz = current?.reception?.listenFrequencyHz || current?.reception?.frequencyHz;
+    if (!selectedAnimal && current?.state === 'connected' && current?.reception?.hasSamples && task === 'fixed' &&
+        !frequencyControls.editing() && Math.round(Number(frequency.value) * 1e6) === restoreHz) {
+      const restored = window.BearSdrAnimals?.restoreSelection?.('usb', animalItems, restoreHz);
+      if (restored) { selectedAnimal = restored.item; selectedAnimalHz = restored.hz; }
     }
     const tunedHz = frequencyControls.previewHz();
     const matchingCodes = window.BearSdrFrequency.matchingAnimalCodes(animalItems, tunedHz);
@@ -479,6 +487,7 @@
   dialog.querySelector("[data-animal-refresh]").addEventListener("click", () => { if (!animalPickerLocked()) void loadAnimals(); });
   dialog.querySelector("[data-animal-clear]").addEventListener("click", () => {
     if (animalPickerLocked()) return;
+    window.BearSdrAnimals?.clearSelection?.('usb');
     selectedAnimal = null; selectedAnimalHz = null;
     frequency.value = animalFormat(Math.round(Number(frequency.value) * 1e6)); updateWindow();
   });
@@ -584,6 +593,7 @@
     onCommit: commitUsbFrequency
   });
   function commitUsbFrequency() {
+    if (!selectedAnimal || !animalMatchesFrequency()) window.BearSdrAnimals?.clearSelection?.('usb');
     if (current?.receptionState !== "receiving") return true;
     const hz = Math.round(Number(frequency.value) * 1e6);
     const appliedHz = current.reception?.listenFrequencyHz || current.reception?.frequencyHz;

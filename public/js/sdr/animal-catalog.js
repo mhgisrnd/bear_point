@@ -1,6 +1,24 @@
 (function (root) {
   "use strict";
   const CACHE_KEY = "bearpoint.sdrAnimalCatalog.v1";
+  const SELECTION_KEY = "bearpoint.sdrSelection.v1.";
+  function rememberSelection(transport, code, slot, hz) {
+    if (!['usb','bluetooth'].includes(transport) || !String(code || '').trim() || !['A','B','C'].includes(slot) || !Number.isSafeInteger(hz)) return;
+    try { root.localStorage?.setItem(SELECTION_KEY + transport, JSON.stringify({code:String(code).trim(),slot,hz})); } catch (_) {}
+  }
+  function clearSelection(transport) {
+    if (!['usb','bluetooth'].includes(transport)) return;
+    try { root.localStorage?.removeItem(SELECTION_KEY + transport); } catch (_) {}
+  }
+  function restoreSelection(transport, items, receivedHz) {
+    if (!['usb','bluetooth'].includes(transport) || !Number.isSafeInteger(receivedHz)) return null;
+    try {
+      const saved = JSON.parse(root.localStorage?.getItem(SELECTION_KEY + transport) || 'null');
+      if (!saved || saved.hz !== receivedHz || !['A','B','C'].includes(saved.slot)) return null;
+      const item = (Array.isArray(items) ? items : []).find(entry => entry.code === saved.code && entry.frequencies?.some(f => f.slot === saved.slot && f.hz === saved.hz));
+      return item ? {item, code:item.code, slot:saved.slot, hz:saved.hz} : null;
+    } catch (_) { return null; }
+  }
   function formatHz(hz) {
     const [whole, fraction] = (hz / 1e6).toFixed(6).split(".");
     return whole + "." + fraction.replace(/0+$/, "").padEnd(3, "0");
@@ -56,5 +74,5 @@
     })();
     try { return await pending; } finally { pending = null; }
   }
-  root.BearSdrAnimals = { normalize, formatHz, load };
+  root.BearSdrAnimals = { normalize, formatHz, load, rememberSelection, clearSelection, restoreSelection };
 })(window);

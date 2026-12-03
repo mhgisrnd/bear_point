@@ -189,6 +189,10 @@
       else if (validReading()) lastReading = snapshot.measurement;
       // An auto-reconnect passes through "connecting"; only a real disconnect drops the selected animal.
       if (target && (snapshot.state === "idle" || (validReading() && !matchesFrequency(target.hz, snapshot.measurement.frequencyHz)))) target = null;
+      if (!target && validReading() && !draftFrequency && !frequencyControls.editing()) {
+        const restored = root.BearSdrAnimals?.restoreSelection?.('bluetooth', animals, snapshot.measurement.frequencyHz);
+        if (restored) target = { code: restored.code, hz: restored.hz, slot: restored.slot };
+      }
       render();
       if (connected() && !wasConnected) renderAudioSpectrum();
       syncAudio();
@@ -252,6 +256,7 @@
             applySnapshot(await plugin.setFrequency({ frequencyHz: frequency.hz }));
             if (!validReading() || snapshot.measurement.frequencyHz !== frequency.hz) throw new Error("수신기의 적용 주파수가 다릅니다. 지역 제한과 수신기 설정을 확인하세요.");
             target = { code: item.code, hz: frequency.hz, slot: frequency.slot };
+            root.BearSdrAnimals?.rememberSelection?.('bluetooth', item.code, frequency.slot, frequency.hz);
             draftFrequency = false;
             frequencyControls.setEditing(false);
             node("search").blur?.();
@@ -613,6 +618,10 @@
         animals = result.items;
         catalogNotice = result.notice;
         if (target && !animals.some(item => item.code === target.code && item.frequencies.some(f => f.hz === target.hz))) target = null;
+        if (!target && validReading() && !draftFrequency && !frequencyControls.editing()) {
+          const restored = root.BearSdrAnimals?.restoreSelection?.('bluetooth', animals, snapshot.measurement.frequencyHz);
+          if (restored) target = { code: restored.code, hz: restored.hz, slot: restored.slot };
+        }
       } catch (error) { catalogNotice = `개체 목록 조회 실패: ${error.message || String(error)}`; }
       finally { loadingCatalog = false; render(); }
     }
@@ -675,7 +684,7 @@
     node("search").addEventListener("input", renderAnimals);
     node("favorites-filter").addEventListener("click", () => { node("animals").scrollLeft = 0; options.favorites.toggleFilter(); renderAnimals(); });
     node("search-form").addEventListener("submit", event => { event.preventDefault(); node("search").blur?.(); });
-    node("clear").addEventListener("click", () => { target = null; render(); });
+    node("clear").addEventListener("click", () => { root.BearSdrAnimals?.clearSelection?.('bluetooth'); target = null; render(); });
     node("catalog-refresh").addEventListener("click", loadAnimals);
     for (const [button, method] of [["test-start", "startTest"], ["test-stop", "stopTest"]]) {
       node(button).addEventListener("click", () => run(async () => { applySnapshot(await plugin[method]()); }));
@@ -683,6 +692,7 @@
     node("mode").addEventListener("change", () => { draftMode = true; });
     async function tune(hz) {
       if (!Number.isSafeInteger(hz) || hz < 100000 || hz > 3304999000) throw new Error("주파수는 0.1–3304.999 MHz 범위여야 합니다.");
+      if (!target || hz !== target.hz) root.BearSdrAnimals?.clearSelection?.('bluetooth');
       applySnapshot(await plugin.setFrequency({ frequencyHz: hz }));
       if (!validReading() || snapshot.measurement.frequencyHz !== hz) throw new Error("수신기의 적용 주파수가 다릅니다. 지역 제한과 수신기 설정을 확인하세요.");
       draftFrequency = false;
