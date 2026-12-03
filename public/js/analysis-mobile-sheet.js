@@ -61,6 +61,7 @@
   }
   document.addEventListener('keydown', event => {
     if (!phone.matches || !stage || event.key !== 'Tab') return;
+    if (stage === 'analysis' && document.getElementById('register-box')?.classList && !document.getElementById('register-box').classList.contains('hidden')) return;
     const sheet = stage === 'save' ? saveSheet : document.getElementById('analysis-dialog-panel');
     const items = [...(sheet?.querySelectorAll('input, textarea, button, summary, select') || [])]
       .filter(node => !node.disabled && node.tabIndex !== -1 && node.getClientRects().length);
@@ -73,6 +74,8 @@
   document.addEventListener('focusin', event => {
     if (!phone.matches || !stage || !event.target.matches?.('input, textarea, select')) return;
     const sheet = stage === 'save' ? saveSheet : document.getElementById('analysis-dialog-panel');
+    const editor = document.getElementById('register-box');
+    if (stage === 'analysis' && editor && !editor.classList.contains('hidden') && editor.contains(event.target)) return;
     if (sheet && !sheet.contains(event.target)) event.target.blur();
   });
 })(window);

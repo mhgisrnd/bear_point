@@ -1,16 +1,16 @@
 (function(root){
   'use strict';
-  function timestamp(value){
+  function timestamp(value,server){
     if(!value)return NaN;
     let text=String(value).trim();
-    if(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(text)&&!/(Z|[+-]\d\d:?\d\d)$/i.test(text))text=text.replace(' ','T')+'+09:00';
+    if(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(text)&&!/(Z|[+-]\d\d:?\d\d)$/i.test(text))text=text.replace(' ','T')+(server?'+09:00':'Z');
     return new Date(text).getTime();
   }
-  function normalize(rows){
+  function normalize(rows,{server=false}={}){
     const items=new Map();
     for(const row of rows||[]){
       if(row.id==null||row.lat==null||row.lat===''||(row.lng??row.lon)==null||(row.lng??row.lon)==='')continue;
-      const lat=Number(row.lat),lng=Number(row.lng??row.lon),time=timestamp(row.created_at||row.source_created_at||row.createdAt||row.uploaded_at);
+      const lat=Number(row.lat),lng=Number(row.lng??row.lon),time=timestamp(row.created_at||row.source_created_at||row.createdAt||row.uploaded_at,server);
       if(row.deleted||row._cacheDeleted||row.use_yn===false||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180||!Number.isFinite(time))continue;
       const key=String(row.id);
       const options=typeof row.analysis_options==='object'?row.analysis_options:{};

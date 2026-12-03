@@ -965,7 +965,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       hide(true);
       void window.BearObservationSync.upload(editedObservation.id).then(function (result) {
         statusEl.textContent = result.ok
-          ? (result.deleted ? "관리자가 삭제한 관측점입니다." : result.backup ? "이미 공유된 자료를 적용했습니다. 미반영 수정 사본은 로컬 DB에 보관했습니다." : "관측점 공유 완료")
+          ? (result.deleted ? "관리자가 삭제한 관측점입니다." : result.backup ? "이미 공유된 자료를 적용했습니다. 미반영 수정 사본은 로컬 DB에 보관했습니다." : "관측점 수정 및 공유 완료")
           : result.conflict ? "수정본은 기기에 보관했습니다. 목록의 충돌 확인 버튼에서 비교해주세요." : "로컬 저장 완료 · 전송 실패: " + result.message;
       }).catch(function (error) {
         statusEl.textContent = "로컬 저장 완료 · 전송 상태 확인 필요: " + error.message;

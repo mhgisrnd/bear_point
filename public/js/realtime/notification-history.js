@@ -94,7 +94,7 @@
         heading.append(direction, title);
         if (!sent && !item.read_at) { const unread = document.createElement('span'); unread.className = 'notification-unread-label'; unread.textContent = '미확인'; heading.append(unread); }
         const body = document.createElement('p'); body.textContent = item.body;
-        const time = document.createElement('time'); time.textContent = new Date(item.accepted_at).toLocaleString('ko-KR') + (sent ? ' · 공유 등록' : ' · 발송 접수');
+        const time = document.createElement('time'); time.textContent = new Date(item.accepted_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + (sent ? ' · 공유 등록' : ' · 발송 접수');
         row.append(heading, body, time); list.append(row);
       }
       more.hidden = data.items.length < 100;

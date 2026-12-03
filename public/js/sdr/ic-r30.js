@@ -117,7 +117,7 @@
       list: node("test-record"), status: node("saved-status"), player: node("test-player"),
       save: node("test-save"), share: node("test-share"), remove: node("test-delete"), run,
       describe: record => ({
-        title: new Date(record.createdAt).toLocaleString("ko-KR"),
+        title: new Date(record.createdAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
         detail: `${record.hasAudio ? "수신음 · S-Meter" : "S-Meter"} · ${(record.bytes / 1024).toFixed(1)} KB`
       }),
       loadAudio: id => plugin.getTestAudio({ id }),

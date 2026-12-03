@@ -115,7 +115,9 @@
 .obs-conflict-dialog .is-different td { background: #fff6df; }
 .obs-conflict-dialog footer { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
 .obs-conflict-message { color: #ba2435; font-size: 12px; padding-top: 6px; }
-.obs-sheet .obs-table th:last-child, .obs-sheet .obs-table td:last-child { width: 78px; }
+.obs-sheet .obs-table th:nth-last-child(2), .obs-sheet .obs-table td:nth-last-child(2) { width: 78px; }
+.obs-sheet .obs-table th.obs-detail-column, .obs-sheet .obs-table td.obs-detail-column { width: 44px; min-width: 44px; max-width: 44px; padding: 4px 2px; }
+.obs-list-detail-btn { min-width: 40px; min-height: 36px; padding: 2px 3px; border: 1px solid #cbdcf1; border-radius: 6px; background: #f2f7ff; color: #315f99; font: 700 11px/1 system-ui,sans-serif; cursor: pointer; }
 .obs-list-team-cell { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .obs-list-team-cell .obs-detail-team-badge { max-width: 100%; box-sizing: border-box; }
 .obs-list-team-cell .obs-detail-team-badge > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -136,6 +138,8 @@
 .obs-reg-heading-correction span { color:#426180; font-weight:600; font-variant-numeric:tabular-nums; }
 :root[data-display-size="large"] .obs-reg-heading-correction { font-size:13px; }
 .map-detail-popup-content { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.map-detail-scroll-hint { flex: 0 0 auto; padding: 2px 0; color: #527092; background: #f1f6fb; text-align: center; font: 600 11px/1.3 system-ui,sans-serif; }
+.map-detail-scroll-hint[hidden] { display: none; }
 .map-detail-footer { flex: 0 0 auto; min-width: 0; background: #fff; }
 .map-detail-footer[hidden] { display: none; }
 .map-detail-popup .map-detail-footer .obs-popup-card__actions { position: static; margin: 0; padding: 8px 0 0; bottom: auto; }

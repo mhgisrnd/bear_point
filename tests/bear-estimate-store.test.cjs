@@ -13,6 +13,12 @@ test('merged positions sort by actual registration time across UTC, KST and SQLi
   ],[receipt(3,'utc-new',{source_created_at:'2026-11-13T02:00:00Z'})]);
   assert.deepEqual(rows.map(row=>row.id),['utc-new','sqlite','kst-old']);
 });
+test('server timestamps without offsets are marked as Korea time while local SQLite remains UTC',()=>{
+  const rows=merge([{...draft('local'),created_at:'2026-12-01 06:04:38'}],[receipt(4,'remote',{source_created_at:'2026-12-01 06:04:38'})]);
+  assert.equal(rows.find(row=>row.id==='remote').created_at,'2026-12-01T06:04:38+09:00');
+  assert.equal(rows.find(row=>row.id==='local').created_at,'2026-12-01 06:04:38');
+  assert.equal(rows[0].id,'local');
+});
 
 test('cleanup removes expired shared originals and disk cache; server-only rows remain queryable in memory',async()=>{
   const {createLocalStore}=require('../public/js/realtime/bear-estimate-store');

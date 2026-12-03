@@ -8,7 +8,7 @@ test('observation marker and label use each saved team color, retaining selectio
   function Options(options) { Object.assign(this, options); }
   const context = vm.createContext({
     ol: { style: { Style: Options, Icon: Options, Text: Options, Fill: Options, Stroke: Options, Circle: Options } },
-    getObservationMarkerText: item => item.place, getObservationHeadingDeg: () => 37,
+    getObservationMarkerText: item => item.place, getObservationHeadingDeg: () => 37, getObservationMapHeading: value => value,
     createHeadingIconDataUri: (_, color) => 'icon:' + color, OBSERVATION_HEADING_ICON_SIZE: 40,
     observationHeadingIconSrc: 'unassigned', observationHeadingEditIconSrc: 'editing',
     OBSERVATION_NO_TEAM_COLOR: '#7e90a2',
@@ -54,6 +54,8 @@ test('observation marker and label use each saved team color, retaining selectio
     assert.equal(styles[0].image.src, 'unassigned');
     assert.equal(styles[1].image.img.operations.background, '#7e90a2c7');
   }
+  const selectedWithoutLabel = context.createObservationStyleFromMarker({ obsData: { place:'test', bearCode:'KM-127', isSelected:true, showLabel:false } })();
+  assert.equal(selectedWithoutLabel.find(style => style.text)?.text.text, 'KM-127');
   context.currentEditingObservationId = 'one';
   const editing = context.createObservationStyleFromMarker({ obsData: { id: 'one', place: 'edit', team_color: '#9333EA' } })();
   assert.equal(editing[1].image.src, 'editing');

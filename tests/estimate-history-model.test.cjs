@@ -6,11 +6,16 @@ const filters=require('../public/js/obs/observation-filters');
 test('history keeps inactive records, excludes deletions and invalid geometry, and orders by recorded time',()=>{
   const row={id:'current',lat:35,lng:127,created_at:'2026-11-11 00:10:00',estimation_method:'intersection'};
   const items=model.normalize([row,{...row,id:'past',active:false,created_at:'2026-11-10 23:00:00'},
-    {...row,id:'deleted',use_yn:false},{...row,id:'bad',lng:999},{...row,id:'bad-time',created_at:'invalid'}]);
+    {...row,id:'deleted',use_yn:false},{...row,id:'bad',lng:999},{...row,id:'bad-time',created_at:'invalid'}],{server:true});
   assert.deepEqual(items.map(item=>item.id),['past','current']);
   assert.equal(items[1].iso,'2026-11-10T15:10:00.000Z');
   assert.equal(items[1].method,'intersection');
   assert.deepEqual(model.filter(items,{period:'day',day:'2026-11-11'},filters).map(item=>item.id),['current']);
+});
+test('timezone-less server dates use Korea time and legacy local SQLite dates use UTC',()=>{
+  const row={id:'one',lat:35,lng:127,created_at:'2026-12-01 06:04:38'};
+  assert.equal(model.normalize([row],{server:true})[0].iso,'2026-11-30T21:04:38.000Z');
+  assert.equal(model.normalize([row])[0].iso,'2026-12-01T06:04:38.000Z');
 });
 test('period ranges are inclusive and a code with one point still has a valid detail',()=>{
   const items=model.normalize([{id:'one',lat:0,lng:0,created_at:'2026-11-01T12:00:00+09:00',estimation_method:'single'}]);

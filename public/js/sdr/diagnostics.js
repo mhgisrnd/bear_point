@@ -193,7 +193,7 @@
     remove: dialog.querySelector("[data-diagnostic-delete]"),
     run,
     describe: record => ({
-      title: new Date(record.time).toLocaleString("ko-KR"),
+      title: new Date(record.time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
       detail: `${record.comparison ? "비교 진단" : record.hasAudio ? "수신음 · 수신 진단" : "수신 진단"} · ${(record.sizeBytes / 1e6).toFixed(1)} MB`
     }),
     loadAudio: id => plugin.getDiagnosticAudio({ id }),

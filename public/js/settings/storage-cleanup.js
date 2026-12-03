@@ -46,7 +46,7 @@
     const button=section.querySelector('[data-storage-clean]'),message=section.querySelector('[data-storage-result]');
     const describe=result=>`이동 경로 ${result.tracks}건(좌표 ${result.points}개), 중복 추적 ${result.estimates}건, 삭제 자료·캐시 ${result.observations+result.cache}건 정리`;
     async function refresh(){
-      const last=read();if(last&&!pending)message.textContent='최근 정리: '+new Date(last.completedAt).toLocaleString('ko-KR')+' · '+describe(last);
+      const last=read();if(last&&!pending)message.textContent='최근 정리: '+new Date(last.completedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · '+describe(last);
       const plugin=root.Capacitor?.Plugins?.GpsTracking;
       if(typeof plugin?.storageInfo==='function')try{
         const info=await plugin.storageInfo();

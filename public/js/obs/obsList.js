@@ -358,26 +358,16 @@ window.createObsListModule = function createObsListModule({
 
   function formatDateTimeSeconds(value) {
     if (value == null || value === "") return "-";
-
-    if (value instanceof Date && !Number.isNaN(value.getTime())) {
-      const yyyy = value.getFullYear();
-      const mm = String(value.getMonth() + 1).padStart(2, "0");
-      const dd = String(value.getDate()).padStart(2, "0");
-      const hh = String(value.getHours()).padStart(2, "0");
-      const mi = String(value.getMinutes()).padStart(2, "0");
-      const ss = String(value.getSeconds()).padStart(2, "0");
-      return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+    let input = value;
+    if (typeof input === "string") {
+      input = input.trim();
+      // 관측점의 시간대 없는 SQLite 저장값은 UTC다.
+      if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(input) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(input)) input = input.replace(" ", "T") + "Z";
     }
-
-    const text = String(value).trim();
-    if (!text) return "-";
-
-    // ISO 문자열은 소수초/타임존을 제거해 초 단위까지만 표시한다.
-    if (text.includes("T")) {
-      return text.replace("T", " ").replace(/\.\d+/, "").replace(/Z$/, "").replace(/[+-]\d{2}:\d{2}$/, "");
-    }
-
-    return text.replace(/\.\d+/, "");
+    const date = new Date(input);
+    if (!Number.isFinite(date.getTime())) return "-";
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(date).map(part => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
   }
 
   // 팝업 HTML에 들어갈 문자열을 기본적인 엔티티로 이스케이프한다.
@@ -427,7 +417,7 @@ window.createObsListModule = function createObsListModule({
             ${row("등록일시", formatDateTimeSeconds(item && item.createdAt))}
           </tbody></table>
         </div>
-        <div class="obs-popup-card__actions">${item.shareState === "sending" ? '' : '<button class="obs-popup-card__action-btn obs-popup-card__action-btn--edit" type="button" data-observation-action="edit">수정</button>'}<button class="obs-popup-card__action-btn obs-popup-card__action-btn--analysis" type="button" data-observation-action="analysis-select">${selectedObsIds.has(item._obsKey) ? '선택 해제' : '위치분석에 추가'}</button></div>
+        <div class="obs-popup-card__actions">${item.shareState === "sending" ? '' : '<button class="obs-popup-card__action-btn obs-popup-card__action-btn--edit" type="button" data-observation-action="edit">수정</button>'}${isAnalysisDialogOpen() ? '' : `<button class="obs-popup-card__action-btn obs-popup-card__action-btn--analysis" type="button" data-observation-action="analysis-select">${selectedObsIds.has(item._obsKey) ? '선택 해제' : '위치분석에 추가'}</button>`}</div>
       </div>
     `;
   }
@@ -739,6 +729,7 @@ window.createObsListModule = function createObsListModule({
       observationMarkersLayer.addLayer(marker);
       observationMarkers.push(marker);
     }
+    observationMarkersLayer.setSelectedDirections?.(getSelectedObservations());
   }
 
   // 체크박스 선택 상태를 기존 마커 아이콘에도 즉시 반영한다.
@@ -750,11 +741,12 @@ window.createObsListModule = function createObsListModule({
       marker.obsData.isSelected = selectedObsIds.has(marker.obsData._obsKey);
       marker.setIcon(createObservationIcon(marker.obsData, zoom));
     }
+    observationMarkersLayer.setSelectedDirections?.(getSelectedObservations());
   }
 
   let observationFocusVersion = 0;
   // 관측점 행 클릭 시 해당 좌표로 이동한 뒤 마커 옆에 상세정보를 연다.
-  function moveToObservation(item, row) {
+  function moveToObservation(item, row, openDetails = false) {
     if (!item) return;
     focusObservationRow(item._obsKey);
     const focusVersion = ++observationFocusVersion;
@@ -775,10 +767,11 @@ window.createObsListModule = function createObsListModule({
     });
     const feature = marker && marker._feature;
     onItemHaptic();
+    if (!openDetails && typeof map.closePopup === 'function') map.closePopup();
     if (window.BearMobileDock?.isMobile?.()) window.BearMobileDock.collapse();
     flyToLatLng([item.lat, item.lng], focusZoom, function (completed) {
       if (completed === false || focusVersion !== observationFocusVersion) return;
-      if (marker && typeof marker.openPopup === "function") marker.openPopup();
+      if (openDetails && marker && typeof marker.openPopup === "function") marker.openPopup();
       const triggerFlash = window.__bpTriggerObservationSaveFlash;
       if (typeof triggerFlash === "function") triggerFlash(feature, observationMarkersLayer, 2400, "move-double");
     });
@@ -806,7 +799,7 @@ window.createObsListModule = function createObsListModule({
       observationListPages.render([], () => {});
       const emptyRow = document.createElement("tr");
       emptyRow.className = "obs-empty-row";
-      emptyRow.innerHTML = '<td colspan="5" class="obs-empty-cell">데이터가 없습니다.</td>';
+      emptyRow.innerHTML = '<td colspan="6" class="obs-empty-cell">데이터가 없습니다.</td>';
       obsListBodyEl.appendChild(emptyRow);
       syncChkAll(items);
       return;
@@ -837,6 +830,7 @@ window.createObsListModule = function createObsListModule({
             ${item.unsharedBackup ? '<button class="obs-action-btn" type="button" data-action="backup">수정 사본</button>' : ''}
           </div>
         </td>
+        <td class="obs-detail-column"><button type="button" class="obs-list-detail-btn" aria-label="${escapeHtml(getObservationLabel(item))} 상세정보" title="상세정보">상세</button></td>
       `;
       const chk = row.querySelector(".obs-row-chk");
       if (chk) chk.addEventListener("click", (e) => {
@@ -845,6 +839,8 @@ window.createObsListModule = function createObsListModule({
       });
 
       const conflictBtn = row.querySelector('[data-action="conflict"]');
+      const detailBtn = row.querySelector('.obs-list-detail-btn');
+      if (detailBtn) detailBtn.addEventListener('click', event => { event.stopPropagation(); moveToObservation(item, row, true); });
       if (conflictBtn) conflictBtn.addEventListener("click", event => { event.stopPropagation(); void reviewConflict(item.id); });
       const backupBtn = row.querySelector('[data-action="backup"]');
       if (backupBtn) backupBtn.addEventListener("click", event => {
@@ -1327,6 +1323,11 @@ window.createObsListModule = function createObsListModule({
     distanceInput.style.boxSizing = "border-box";
     distanceInput.style.width = "100%";
     distanceWrap.appendChild(distanceInput);
+    const handleHint = document.createElement('span');
+    handleHint.className = 'analysis-distance-hint';
+    handleHint.textContent = '지도를 축소하면 거리 조절점을 볼 수 있습니다.';
+    handleHint.hidden = true;
+    distanceWrap.appendChild(handleHint);
     distanceWrap.style.gridColumn = '1 / -1';
 
     const errorEl = document.createElement("div");
@@ -1397,6 +1398,7 @@ window.createObsListModule = function createObsListModule({
       body,
       desc,
       distanceInput,
+      handleHint,
       errorEl,
       cancelBtn,
       applyBtn,
@@ -1431,8 +1433,11 @@ window.createObsListModule = function createObsListModule({
     const resolver = dialog.resolve;
     if (!value) window.__bpTriggerHapticImpact?.("LIGHT");
     dialog.resolve = null;
+    dialog.refreshSelectedObservation = null;
+    dialog.applyBtn.disabled = false;
     dialog.overlay.style.display = "none";
     window.BearAnalysisSheet?.closeStage('analysis');
+    observationMarkersLayer.setAnalysisSelectionOnly?.(false);
     if (dialog.panel.contains(document.activeElement)) document.activeElement?.blur?.();
     setObservationListDisabled(false);
     setPeekMode(false);
@@ -1479,6 +1484,7 @@ window.createObsListModule = function createObsListModule({
     const dialog = ensureAnalysisOptionsDialog();
     const defaults = defaultValues || {};
     const previewItems = Array.isArray(selectedItems) ? selectedItems : [];
+    let previewDraft = null;
 
     function parseDistanceValue(rawValue) {
       const raw = String(rawValue == null ? "" : rawValue).trim();
@@ -1508,24 +1514,28 @@ window.createObsListModule = function createObsListModule({
       return {
         distanceLimitM,
         declinationDeg,
-        sourceObservations: previewItems.map((item) => ({
+        sourceObservations: previewItems.map((original) => {
+          const item = previewDraft && String(original.id) === previewDraft.id ? { ...original, ...previewDraft.values } : original;
+          return ({
           id: item.id,
           place: getObservationLabel(item),
           bearCode: item.bearCode,
           lat: item.lat,
           lng: item.lng,
           heading: item.heading
-        }))
+          });
+        })
       };
     }
 
-    dialog.distanceInput.value = String(defaults.distanceLimitM ?? 3000);//반경 기본값 설정
+    dialog.distanceInput.value = String(defaults.distanceLimitM ?? 10000);//반경 기본값 설정
     dialog.errorEl.textContent = "";
     dialog.body.style.removeProperty("grid-template-columns");
     dialog.overlay.style.display = "flex";
     const help = dialog.desc.querySelector('details');
     if (help) help.open = false;
     window.BearAnalysisSheet?.setStage('analysis', () => dialog.cancelBtn.click());
+    observationMarkersLayer.setAnalysisSelectionOnly?.(true);
     setObservationListDisabled(true);
     setPeekMode(true);
 
@@ -1534,7 +1544,28 @@ window.createObsListModule = function createObsListModule({
       fitToPoints(previewItems.map(function (it) { return { lat: it.lat, lng: it.lng }; }), { padding: 80, maxZoom: 17 });
     }
 
-    dialog.refreshPreview = () => emitAnalysisPreview(buildPreviewPayload());
+    dialog.refreshPreview = (preserveViewport = false) => {
+      const payload = buildPreviewPayload();
+      if (payload && preserveViewport) payload.preserveViewport = true;
+      emitAnalysisPreview(payload);
+    };
+    dialog.setDistanceFromMap = distance => {
+      if (!Number.isFinite(distance) || distance < 1) return;
+      dialog.distanceInput.value = String(Math.max(1, Math.round(distance)));
+      dialog.errorEl.textContent = '';
+      dialog.refreshPreview(true);
+    };
+    dialog.previewEdit = (id, values) => {
+      previewDraft = id && values ? { id: String(id), values } : null;
+      dialog.refreshPreview(true);
+    };
+    dialog.refreshSelectedObservation = updated => {
+      const index = previewItems.findIndex(item => String(item.id) === String(updated.id));
+      if (index < 0) return;
+      previewItems[index] = { ...previewItems[index], ...updated };
+      previewDraft = null;
+      dialog.refreshPreview(true);
+    };
     emitAnalysisPreview(buildPreviewPayload());
 
     return new Promise((resolve) => {
@@ -1637,7 +1668,7 @@ window.createObsListModule = function createObsListModule({
     }
 
     const optionInput = await openAnalysisOptionsDialog({
-      distanceLimitM: 8000 //거리 제한 기본값
+      distanceLimitM: 10000 //거리 제한 기본값
     }, selectedItems, function (values) {
       return analysisModule.analyzePosition(selectedItems, {
         distanceLimitM: values.distanceLimitM,
@@ -1994,6 +2025,7 @@ window.createObsListModule = function createObsListModule({
         ...mapped
       };
     });
+    analysisOptionsDialogState?.refreshSelectedObservation?.(mapped);
 
     applySearch();
     if (currentTab === "list") {
@@ -2059,6 +2091,10 @@ window.createObsListModule = function createObsListModule({
     },
     renderObservationMarkers,
     buildPopupHtml: buildObservationPopupHtml,
+    setAnalysisEditing: editing => { if (isAnalysisDialogOpen()) analysisOptionsDialogState.applyBtn.disabled = !!editing; },
+    setAnalysisDistanceFromMap: distance => { if (isAnalysisDialogOpen()) analysisOptionsDialogState.setDistanceFromMap?.(distance); },
+    setAnalysisDistanceHint: visible => { if (analysisOptionsDialogState?.handleHint) analysisOptionsDialogState.handleHint.hidden = !visible; },
+    previewAnalysisEdit: (id, values) => { if (isAnalysisDialogOpen()) analysisOptionsDialogState.previewEdit?.(id, values); },
     toggleAnalysisSelection: function (item) {
       const key = String(item?._obsKey || '');
       const target = observationSamples.find(row => String(row._obsKey) === key);

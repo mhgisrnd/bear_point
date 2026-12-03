@@ -2805,6 +2805,7 @@
   }
 
   const analysisPreviewSource = new ol.source.Vector();
+  let analysisDistanceOrigin = null, analysisDistanceHandle = null, analysisDistanceAngle = 0;
   let previewDashOffset = 0;
   let previewArrowPulse = 0;
   let previewRayAnimationActive = false;
@@ -2812,6 +2813,12 @@
     source: analysisPreviewSource,
     style: function (feature) {
       const kind = feature ? feature.get("kind") : "";
+
+      if (kind === "preview-distance-handle") {
+        return new ol.style.Style({ image: new ol.style.Circle({ radius: 15,
+          fill: new ol.style.Fill({ color: '#2563eb' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 }) }),
+          text: new ol.style.Text({ text: '↔', font: 'bold 16px sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }) }) });
+      }
 
       if (kind === "preview-radius") {
         return new ol.style.Style({
@@ -2952,7 +2959,7 @@
 
   // SQLite 저장용 한국시간(KST) ISO 문자열을 생성한다. (YYYY-MM-DDTHH:mm:ss+09:00)
   function getKstSqliteTimestamp() {
-    const parts = new Intl.DateTimeFormat("en-CA", {
+    const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Seoul",
       year: "numeric",
       month: "2-digit",
@@ -2960,7 +2967,7 @@
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-      hour12: false
+      hourCycle: "h23"
     }).formatToParts(new Date());
 
     const map = {};
@@ -3017,7 +3024,7 @@
     const parsed = parseSavedDateTime(value);
     if (!parsed) return "-";
 
-    const parts = new Intl.DateTimeFormat("en-CA", {
+    const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Seoul",
       year: "numeric",
       month: "2-digit",
@@ -3047,7 +3054,7 @@
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-      hour12: false
+      hourCycle: "h23"
     }).formatToParts(parsed);
 
     const map = {};
@@ -3086,11 +3093,6 @@
     const rawTeamColor = item && item.team_color;
     const teamColor = /^#[0-9A-Fa-f]{6}$/.test(rawTeamColor || "") ? rawTeamColor : "#7E90A2";
     const bearCode = String(item && (item.bear_code || item.bearCode || item.id || "-"));
-    const latDms = item && item.lat_dms ? item.lat_dms : (Number.isFinite(lat) ? decimalToDMS(lat, false) : "-");
-    const lngDms = item && item.lng_dms ? item.lng_dms : (Number.isFinite(lng) ? decimalToDMS(lng, true) : "-");
-    const tmCoord = (Number.isFinite(lat) && Number.isFinite(lng)) ? legacyTmCoordFromWgs84(lat, lng) : null;
-    const mapX = Array.isArray(tmCoord) && Number.isFinite(tmCoord[0]) ? tmCoord[0].toFixed(3) : "-";
-    const mapY = Array.isArray(tmCoord) && Number.isFinite(tmCoord[1]) ? tmCoord[1].toFixed(3) : "-";
     const createdAt = formatKstDateTimeLabel(item && (item.created_at || item.createdAt || item.ts));
     const observationCount = getBearObservationCount(item);
 
@@ -3109,19 +3111,10 @@
             ${row("사용 관측점", observationCount === null ? "미기록" : observationCount + "개")}
             <tr><th scope="row">등록자</th><td><div class="obs-detail-registrar"><span class="obs-detail-registrar-name">${escapeHtml(ownerName)}</span><span class="obs-detail-team-badge" title="${escapeHtml(teamName)}" aria-label="소속 팀 ${escapeHtml(teamName)}" style="--team-color:${teamColor};--team-background:${teamColor}18;--team-border:${teamColor}55"><i aria-hidden="true"></i><span>${escapeHtml(teamName)}</span></span></div></td></tr>
             ${row("위치", item && (item.admin_region || item.adminRegion) || "미지정")}
+            ${row("위경도", `${formatPopupCoordinate(lat)}, ${formatPopupCoordinate(lng)}`, true)}
+            ${row("등록시간", createdAt)}
           </tbody></table>
         </div>
-        <details class="obs-detail-more">
-          <summary>좌표·등록정보</summary>
-          <div class="obs-detail-frame">
-            <table class="obs-detail-table" aria-label="추가 좌표 및 등록정보"><tbody>
-              ${row("위경도", `${formatPopupCoordinate(lat)}, ${formatPopupCoordinate(lng)}`, true)}
-              ${row("도분초", `${latDms}, ${lngDms}`, true)}
-              ${row("TM 좌표", `X ${mapX}, Y ${mapY}`, true)}
-              ${row("등록시간", createdAt)}
-            </tbody></table>
-          </div>
-        </details>
         <div class="obs-popup-card__actions">
           <button type="button" class="obs-popup-card__action-btn obs-popup-card__action-btn--file" data-bear-action="txt">TXT</button>
           ${!unsaved ? '<button type="button" class="obs-popup-card__action-btn obs-popup-card__action-btn--xls" data-bear-action="xls">XLS</button>' : ''}
@@ -4249,6 +4242,7 @@
     });
   }
 
+  let analysisSelectedObservationsOnly = false;
   function createObservationStyleFromMarker(marker) {
     const obsData = marker && marker.obsData ? marker.obsData : null;
     const labelText = getObservationMarkerText(obsData);
@@ -4261,6 +4255,7 @@
     return function() {
       const headingDeg = getObservationHeadingDeg(obsData);
       const isSelected = !!(obsData && obsData.isSelected);
+      if (analysisSelectedObservationsOnly && !isSelected) return [];
       const obsId = String(obsData && obsData.id ? obsData.id : "").trim();
       const isFocused = !!(obsId && obsId === focusedObservationId);
       const isEditingTarget = !!(obsId && currentEditingObservationId && obsId === currentEditingObservationId);
@@ -4344,6 +4339,13 @@
         }
         styles.push(labelStyle);
       }
+      if (isSelected && obsData?.bearCode) {
+        styles.push(new ol.style.Style({ text: new ol.style.Text({
+          text: String(obsData.bearCode), font: '700 11px sans-serif', offsetY: obsData?.showLabel !== false && labelText ? 47 : 28,
+          fill: new ol.style.Fill({ color: '#ffffff' }), backgroundFill: new ol.style.Fill({ color: '#2456a2' }),
+          padding: [3, 5, 3, 5], overflow: true
+        }) }));
+      }
 
       return styles;
     };
@@ -4374,6 +4376,14 @@
 
   const observationPopupContentEl = document.createElement("div");
   observationPopupContentEl.className = "map-detail-popup-content";
+  const observationPopupScrollHintEl = document.createElement('div');
+  observationPopupScrollHintEl.className = 'map-detail-scroll-hint';
+  observationPopupScrollHintEl.textContent = '아래로 스크롤 ↓';
+  observationPopupScrollHintEl.hidden = true;
+  function syncObservationPopupScrollHint() {
+    observationPopupScrollHintEl.hidden = observationPopupContentEl.scrollHeight - observationPopupContentEl.clientHeight - observationPopupContentEl.scrollTop <= 2;
+  }
+  observationPopupContentEl.addEventListener('scroll', syncObservationPopupScrollHint, { passive: true });
   const observationPopupFooterEl = document.createElement('div');
   observationPopupFooterEl.className = 'map-detail-footer';
   observationPopupFooterEl.hidden = true;
@@ -4406,6 +4416,7 @@
   observationPopupHeaderEl.append(observationPopupTitleEl, observationPopupHeaderActionsEl);
   observationPopupEl.appendChild(observationPopupHeaderEl);
   observationPopupEl.appendChild(observationPopupContentEl);
+  observationPopupEl.appendChild(observationPopupScrollHintEl);
   observationPopupEl.appendChild(observationPopupFooterEl);
 
   // 상세 팝업의 관측점 수정 및 개체 추적 파일 버튼을 처리한다.
@@ -4603,6 +4614,7 @@
     observationPopupEl.style.overflow = "hidden";
     observationPopupEl.style.overscrollBehavior = "contain";
     if (Number.isFinite(previousScrollTop)) observationPopupContentEl.scrollTop = previousScrollTop;
+    syncObservationPopupScrollHint();
   }
 
   observationPopupContentEl.addEventListener("toggle", function () {
@@ -4620,7 +4632,7 @@
     observationMarkerSource.changed();
     observationPopupEl._bearEstimateData = feature ? (feature.get("bearEstimateData") || null) : null;
     observationPopupHistoryEl.hidden = !observationPopupEl._bearEstimateData || !!observationPopupEl._bearEstimateData._unsaved;
-    observationPopupContentEl.innerHTML = popupHtml;
+    observationPopupContentEl.innerHTML = observationPopupEl._observationData ? (obsListModule?.buildPopupHtml?.(observationPopupEl._observationData) || popupHtml) : popupHtml;
     syncObservationPopupFooter();
     const detailTitle = observationPopupContentEl.querySelector('.obs-popup-card__eyebrow')?.textContent || '상세정보';
     observationPopupTitleEl.textContent = detailTitle;
@@ -4716,7 +4728,7 @@
   }
 
   let mapGesturePointerId = null;
-  let mapGestureMode = null; // null | coord-drag | heading-drag
+  let mapGestureMode = null; // null | coord-drag | heading-drag | analysis-distance
   let mapGestureDidMove = false;
   let suppressManualPreviewAutoCenterUntil = 0;
   let suppressManualMapClickUntil = 0;
@@ -4824,6 +4836,14 @@
   map.on("pointerdown", function (event) {
     stopManualMapGesture();
     if (event.activePointers?.length > 1 || (event.originalEvent?.altKey && event.originalEvent?.shiftKey)) return;
+    const handlePixel = analysisDistanceHandle && map.getPixelFromCoordinate(analysisDistanceHandle);
+    if (!currentEditingObservationId && handlePixel && event.pixel && Math.hypot(event.pixel[0] - handlePixel[0], event.pixel[1] - handlePixel[1]) <= 26) {
+      mapGesturePointerId = Number.isFinite(event.pointerId) ? event.pointerId : null;
+      mapGestureMode = 'analysis-distance';
+      setMapDragPanEnabled(false);
+      event.originalEvent?.preventDefault?.();
+      return;
+    }
     const hitType = getManualHitType(event);
     if (!hitType) return;
 
@@ -4855,6 +4875,19 @@
     }
     if (mapGesturePointerId !== null && Number.isFinite(event.pointerId) && event.pointerId !== mapGesturePointerId) return;
     if (!mapGestureMode) return;
+
+    if (mapGestureMode === 'analysis-distance') {
+      if (!analysisDistanceOrigin || !Array.isArray(event.coordinate)) { stopManualMapGesture(); return; }
+      const dx = event.coordinate[0] - analysisDistanceOrigin[0], dy = event.coordinate[1] - analysisDistanceOrigin[1];
+      const distance = Math.hypot(dx, dy);
+      if (distance >= 1) {
+        analysisDistanceAngle = Math.atan2(dy, dx);
+        obsListModule?.setAnalysisDistanceFromMap?.(distance);
+        mapGestureDidMove = true;
+      }
+      event.originalEvent?.preventDefault?.();
+      return;
+    }
 
     if (!obsRegisterModule) {
       stopManualMapGesture();
@@ -5052,9 +5085,43 @@
     }
   };
 
+  const selectedDirectionSource = new ol.source.Vector();
+  const selectedDirectionLayer = new ol.layer.Vector({ source: selectedDirectionSource, style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(37,99,235,0.85)', width: 2.5, lineDash: [8, 5] }) }) });
+  map.addLayer(selectedDirectionLayer);
+  const editingDirectionSource = new ol.source.Vector();
+  const editingDirectionLayer = new ol.layer.Vector({ source: editingDirectionSource, style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(37,99,235,0.85)', width: 2.5, lineDash: [8, 5] }) }) });
+  map.addLayer(editingDirectionLayer);
+  let editingDirectionDraft = null;
+  function updateEditingDirection() {
+    editingDirectionSource.clear();
+    const item = editingDirectionDraft;
+    selectedDirectionLayer.setVisible(selectedDirectionVisible && !analysisSelectedObservationsOnly && !item);
+    if (!item || analysisSelectedObservationsOnly || !Number.isFinite(item.heading)) return;
+    const start = mapCoordFromWgs84(item.lat, item.lng), angle = getObservationMapHeading(item.heading) * Math.PI / 180;
+    const end = [start[0] + Math.sin(angle) * 10000, start[1] + Math.cos(angle) * 10000];
+    editingDirectionSource.addFeature(new ol.Feature({ geometry: new ol.geom.LineString([start, end]) }));
+  }
+  window.addEventListener('bearpoint:declination-changed', updateEditingDirection);
+  let selectedDirectionItems = [], selectedDirectionVisible = true;
+  function updateSelectedDirections() {
+    selectedDirectionSource.clear();
+    for (const item of selectedDirectionItems) {
+      if (item.heading == null || String(item.heading).trim() === '') continue;
+      const lat = Number(item.lat), lng = Number(item.lng), heading = getObservationHeadingDeg(item);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(heading)) continue;
+      const start = mapCoordFromWgs84(lat, lng), angle = getObservationMapHeading(heading) * Math.PI / 180;
+      const end = [start[0] + Math.sin(angle) * 10000, start[1] + Math.cos(angle) * 10000];
+      selectedDirectionSource.addFeature(new ol.Feature({ geometry: new ol.geom.LineString([start, end]) }));
+    }
+  }
+  window.addEventListener('bearpoint:declination-changed', updateSelectedDirections);
   const observationMarkersLayer = {
+    setAnalysisSelectionOnly: function (enabled) { analysisSelectedObservationsOnly = !!enabled; observationMarkerLayer.changed(); updateEditingDirection(); },
+    setSelectedDirections: function (items) { selectedDirectionItems = items.slice(); updateSelectedDirections(); },
     setVisible: function (visible) {
       observationMarkerLayer.setVisible(!!visible);
+      selectedDirectionVisible = !!visible;
+      selectedDirectionLayer.setVisible(selectedDirectionVisible && !analysisPreviewSource.getFeatures().length);
       if (!visible && observationPopupEl._observationData) closeObservationPopup();
     },
     animateMarkerToCoordinate: function (feature, fromLatLng, toLatLng) {
@@ -5099,6 +5166,8 @@
     clearLayers: function () {
       stopObservationSaveFlashAnimation();
       observationMarkerSource.clear();
+      selectedDirectionItems = [];
+      selectedDirectionSource.clear();
     },
     addLayer: function (marker) {
       if (!marker || !Array.isArray(marker._latlng)) return;
@@ -5217,6 +5286,7 @@
     if (controlsManager && typeof controlsManager.deactivateMeasure === "function") {
       controlsManager.deactivateMeasure("menu");
     }
+    obsListModule?.setAnalysisEditing?.(true);
     setCurrentEditingObservationId(item && item.id ? item.id : null);
     closeObservationPopup();
     if (isTabletLandscapeSidebarMode()) {
@@ -5260,6 +5330,8 @@
     },
     onManualPreview: function (payload) {
       if (!payload) {
+        editingDirectionDraft = null;
+        updateEditingDirection();
         clearManualRegistrationPreview();
         return;
       }
@@ -5277,8 +5349,13 @@
         manualFeature.changed();
       }
 
-      if (payload.mode === "edit") {
+      if (currentEditingObservationId) {
+        editingDirectionDraft = { lat: payload.lat, lng: payload.lng, heading: payload.heading };
+        updateEditingDirection();
         setEditOriginMarker(payload.lat, payload.lng);
+        if (currentEditingObservationId && Number.isFinite(payload.heading)) {
+          obsListModule?.previewAnalysisEdit?.(currentEditingObservationId, { lat: payload.lat, lng: payload.lng, heading: payload.heading });
+        }
       }
 
       if (payload.shouldFocus) {
@@ -5303,6 +5380,7 @@
         if (payload.source === "sqlite") {
           await obsListModule.refreshObservationList({localOnly:true});
         }
+        obsListModule.setAnalysisEditing?.(false);
         setTabletSidebarCollapsed(false);
         // 수정 완료 후 목록 패널 복원
         if (typeof obsListModule.showPanel === "function") obsListModule.showPanel();
@@ -5319,7 +5397,11 @@
       }
     },
     onClose: function () {
+      editingDirectionDraft = null;
+      updateEditingDirection();
       setCurrentEditingObservationId(null);
+      obsListModule?.previewAnalysisEdit?.(null, null);
+      obsListModule?.setAnalysisEditing?.(false);
       clearEditOriginMarker();
       setTabletSidebarCollapsed(false);
       // X 버튼 및 취소 시 목록 패널 복원
@@ -6170,13 +6252,15 @@
   // 실시간 입력 프리뷰(반경/방향선/화살표)를 비운다.
   function clearAnalysisInputPreview() {
     analysisPreviewSource.clear();
+    analysisDistanceOrigin = null;
+    analysisDistanceHandle = null;
     previewRayAnimationActive = false;
     analysisViewportExtent = null;
   }
 
   let analysisViewportExtent = null;
   function fitAnalysisViewport({ duration = 250 } = {}) {
-    if (!analysisViewportExtent) return;
+    if (!analysisViewportExtent || mapGestureMode === 'analysis-distance') return;
     view.cancelAnimations();
     view.fit(analysisViewportExtent, {
       padding: window.BearAnalysisSheet?.getMapPadding() || [80, 80, 80, 80],
@@ -6189,7 +6273,7 @@
   function renderAnalysisInputPreview(previewPayload) {
     clearAnalysisInputPreview();
 
-    if (!previewPayload || !Array.isArray(previewPayload.sourceObservations)) return;
+    if (!previewPayload || !Array.isArray(previewPayload.sourceObservations)) { obsListModule?.setAnalysisDistanceHint?.(false); return; }
 
     const distanceLimitM = Number(previewPayload.distanceLimitM);
     const declinationDeg = Number(previewPayload.declinationDeg);
@@ -6241,6 +6325,14 @@
       hasRayFeature = true;
     });
 
+    if (origins.length && !currentEditingObservationId) {
+      analysisDistanceOrigin = origins[0];
+      analysisDistanceHandle = [origins[0][0] + Math.cos(analysisDistanceAngle) * distanceLimitM, origins[0][1] + Math.sin(analysisDistanceAngle) * distanceLimitM];
+      const handle = new ol.Feature({ geometry: new ol.geom.Point(analysisDistanceHandle) });
+      handle.set('kind', 'preview-distance-handle');
+      analysisPreviewSource.addFeature(handle);
+    }
+
     // 교차점 계산 및 표시 (2개 이상의 광선이 있을 때)
     if (rayEndPoints.length >= 2) {
       for (let i = 0; i < rayEndPoints.length - 1; i++) {
@@ -6266,7 +6358,8 @@
     }
 
     analysisViewportExtent = window.BearAnalysisViewport?.extent(origins, rayEndPoints.map(ray => ray.end), intersections, distanceLimitM) || null;
-    fitAnalysisViewport({ duration: 0 });
+    if (!previewPayload.preserveViewport) fitAnalysisViewport({ duration: 0 });
+    window.requestAnimationFrame(updateAnalysisDistanceHint);
     previewRayAnimationActive = hasRayFeature;
     if (previewRayAnimationActive) {
       startAnalysisVisualAnimation();
@@ -6274,6 +6367,21 @@
       stopAnalysisVisualAnimation();
     }
   }
+
+  function updateAnalysisDistanceHint() {
+    if (!analysisDistanceHandle) { obsListModule?.setAnalysisDistanceHint?.(false); return; }
+    const pixel = map.getPixelFromCoordinate(analysisDistanceHandle), rect = map.getViewport().getBoundingClientRect();
+    if (!pixel) return;
+    const x = rect.left + pixel[0], y = rect.top + pixel[1], margin = 18;
+    const sheet = document.getElementById('analysis-dialog-overlay');
+    const bounds = sheet?.getBoundingClientRect();
+    const covered = bounds && sheet.getClientRects().length && x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+    const outside = x < rect.left + margin || x > rect.right - margin || y < rect.top + margin || y > rect.bottom - margin;
+    obsListModule?.setAnalysisDistanceHint?.(!!(outside || covered));
+  }
+  map.on('moveend', updateAnalysisDistanceHint);
+  window.addEventListener('resize', updateAnalysisDistanceHint);
+  window.addEventListener('bearpoint:analysis-sheet-layout', updateAnalysisDistanceHint);
 
   // 선-선 교차점 계산 (로컬 좌표계)
   function lineIntersection(p1, p2, p3, p4) {
@@ -7860,6 +7968,7 @@
         controlsManager.deactivateMeasure("analysis");
       }
       renderAnalysisInputPreview(previewPayload);
+      selectedDirectionLayer.setVisible(selectedDirectionVisible && !previewPayload);
     },
     onClearAnalysisEstimate: function () {
       clearAnalysisEstimateVisuals();

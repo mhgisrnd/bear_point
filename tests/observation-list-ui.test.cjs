@@ -36,20 +36,19 @@ test("animal detail uses compact full-width rows and retains export/delete permi
   assert.match(html, /광역팀 &lt;test&gt;/);
   assert.match(html, /--team-color:#9333EA/);
   assert.match(html, /사용 관측점<\/th><td>.*3개/);
-  assert.doesNotMatch(html.split('<details')[0], /<th scope="row">위경도/);
-  assert.match(html.split('<details')[1], /<th scope="row">위경도/);
+  assert.match(html, /<th scope="row">위경도/);
+  assert.match(html, /<th scope="row">등록시간/);
   assert.doesNotMatch(html, /obs-popup-card__grid/);
   assert.match(html, /전라남도 구례군 토지면/);
   assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/);
-  assert.match(html, /<summary>좌표·등록정보<\/summary>/);
-  assert.doesNotMatch(html, /<details[^>]*\sopen[\s>]/);
+  assert.doesNotMatch(html, /<details|도분초|TM 좌표/);
   assert.match(html, /data-bear-action="txt"/); assert.match(html, /data-bear-action="xls"/); assert.doesNotMatch(html, /data-bear-action="delete"/);
   assert.doesNotMatch(context.buildBearEstimatePopupHtml({ ...item, isRealtime: true }), /data-bear-action="delete"/);
   assert.doesNotMatch(context.buildBearEstimatePopupHtml({ ...item, _unsaved: true }), /data-bear-action="xls"|data-bear-action="delete"/);
 });
 test("observation detail table preserves long text, detector rows and zero heading safely", () => {
   const escapeHtml = value => String(value == null ? "" : value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-  const context = vm.createContext({ escapeHtml, selectedObsIds: new Set(), getObservationLabel: item => item.place,
+  const context = vm.createContext({ escapeHtml, selectedObsIds: new Set(), isAnalysisDialogOpen: () => false, getObservationLabel: item => item.place,
     formatCoordinate: value => String(value), formatDateTimeSeconds: value => String(value),
     isShared: item => item.shareState === "shared" });
   const start = source.indexOf("  function buildDetectorRowsHtml(detectors) {");
@@ -73,12 +72,28 @@ test("observation detail table preserves long text, detector rows and zero headi
   assert.match(html, /좌표·방향/);
   assert.match(html, /class="obs-detail-heading" title="방향각">0°/);
   assert.match(html, /<th scope="row">등록일시<\/th>/);
+  assert.match(html, /data-observation-action="analysis-select"/);
+  context.isAnalysisDialogOpen = () => true;
+  const analysisHtml = context.buildObservationPopupHtml(item);
+  assert.match(analysisHtml, /data-observation-action="edit"/);
+  assert.doesNotMatch(analysisHtml, /data-observation-action="analysis-select"/);
   assert.doesNotMatch(html, /<summary>등록정보/);
   assert.doesNotMatch(html, /<details[^>]*\sopen[\s>]/);
   assert.doesNotMatch(html, /관리자 페이지/);
   assert.doesNotMatch(html, /data-observation-action="delete"/);
   assert.match(html, /data-observation-action="edit"/);
   assert.match(context.buildObservationPopupHtml({ ...item, shareState: "local" }), /data-observation-action="edit"/);
+});
+
+test('observation timestamps display in Korea time regardless of the device timezone', () => {
+  const context = vm.createContext({ Intl, Date });
+  const start = source.indexOf('  function formatDateTimeSeconds(value) {');
+  const end = source.indexOf('\n  }', start) + 4;
+  vm.runInContext(source.slice(start, end), context);
+  assert.equal(context.formatDateTimeSeconds('2026-12-01 06:04:38'), '2026-12-01 15:04:38');
+  assert.equal(context.formatDateTimeSeconds('2026-12-01T16:04:38Z'), '2026-12-02 01:04:38');
+  assert.equal(context.formatDateTimeSeconds('2026-12-01T15:04:38+09:00'), '2026-12-01 15:04:38');
+  assert.equal(context.formatDateTimeSeconds('invalid'), '-');
 });
 test("shared rows have no status decoration; unshared rows expose no individual send button", () => {
   const context = vm.createContext({ escapeHtml: value => String(value).replace(/"/g, "&quot;") });
