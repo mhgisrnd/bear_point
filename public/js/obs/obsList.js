@@ -835,7 +835,7 @@ window.createObsListModule = function createObsListModule({
             ${item.unsharedBackup ? '<button class="obs-action-btn" type="button" data-action="backup">수정 사본</button>' : ''}
           </div>
         </td>
-        <td class="obs-detail-column"><button type="button" class="obs-list-detail-btn" aria-label="${escapeHtml(getObservationLabel(item))} 상세정보" title="상세정보">상세</button></td>
+        <td class="obs-detail-column"><button type="button" class="obs-list-detail-btn" aria-label="${escapeHtml(getObservationLabel(item))} 상세정보" title="상세정보"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 12h6M9 16h6"/></svg></button></td>
       `;
       const chk = row.querySelector(".obs-row-chk");
       if (chk) chk.addEventListener("click", (e) => {

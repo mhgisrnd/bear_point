@@ -7676,6 +7676,7 @@
 
   function renderBears(items, isFallback) {
     if (!bearsListEl) return;
+    const receptionStatuses = window.BearEstimateStore.receptionStatuses(Array.isArray(items) ? items : []);
     items = getFilteredBearEstimates(Array.isArray(items) ? items : []);
     const searching = !!String(bearCodeSearchEl?.value || "").trim() || !!bearTeamFilterEl?.value || readBearPeriodFilter().period !== "all";
     syncSelectedBearEstimateIds(items);
@@ -7726,12 +7727,14 @@
       const teamName = String(it.team_name || "팀 미지정");
       const teamColor = /^#[0-9a-f]{6}$/i.test(String(it.team_color || "")) ? it.team_color : "#7e90a2";
       const isShared = !!it.shared_at;
+      const receptionStatus = receptionStatuses.get(String(bearCode).trim().toUpperCase()) || (bearCode === '-' ? 'unknown' : '');
+      const receptionLabel = receptionStatus === 'long' ? '장기 미수신' : receptionStatus === 'missing' ? '미수신' : receptionStatus === 'unknown' ? '시간 미상' : '';
       el.innerHTML =
         '<div class="bears-item__select">' +
           '<input class="bears-item__checkbox" type="checkbox" aria-label="곰 추정위치 선택" ' + (isSelected ? 'checked' : '') + ' />' +
         '</div>' +
         '<div class="bears-item__main">' +
-          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (isShared ? '<span class="bears-item__shared-badge" role="status">공유완료</span>' : '') + '</div>' +
+          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (receptionLabel ? '<span class="bears-item__reception bears-item__reception--' + receptionStatus + '">' + receptionLabel + '</span>' : '') + '</div>' +
         '</div>' +
         '<div class="bears-item__meta bears-item__meta--send">' +
           '<div class="bears-item__buttons">' +
@@ -7745,6 +7748,7 @@
         '<div class="bears-item__detail-frame"><div class="bears-item__detail-summary">' +
           '<div class="bears-item__detail-field bears-item__detail-field--registrar"><span class="bears-item__detail-label">등록자</span><div class="bears-item__registrar"><span class="bears-item__detail-value" title="' + escapeHtml(ownerName) + '">' + escapeHtml(ownerName) + '</span><span class="bears-item__team" style="--team-color:' + teamColor + '" title="' + escapeHtml(teamName) + '" aria-label="소속 팀 ' + escapeHtml(teamName) + '"><i aria-hidden="true"></i><span>' + escapeHtml(teamName) + '</span></span></div></div>' +
           '<div class="bears-item__detail-location bears-item__detail-field"><span class="bears-item__detail-label">위치</span><span class="bears-item__detail-value" title="' + escapeHtml(regionName) + '">' + escapeHtml(regionName) + '</span></div>' +
+          (isShared ? '<div class="bears-item__detail-field bears-item__share-field"><span class="bears-item__shared-badge" role="status">공유완료</span></div>' : '') +
         '</div></div>';
 
       el.addEventListener("click", function () {

@@ -78,9 +78,11 @@
 .obs-overview-meta .obs-filter-summary { flex: 0 1 auto; }
 .obs-sheet .obs-list-status__count { background: none; padding: 0; min-height: 0; font-size: 11px; color: #67778c; white-space: nowrap; }
 .obs-sync-note { margin: 5px 0 0; color: #936b35; font-size: 10px; font-weight: 500; line-height: 1.4; }
-.obs-selection-actions { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 5px; padding: 0; flex-wrap: nowrap; height: 30px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.obs-selection-actions { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 5px; padding: 0; flex-wrap: nowrap; min-height: 30px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .obs-selection-actions::-webkit-scrollbar { display: none; }
-.obs-selection-actions button { flex-shrink: 0; min-height: 28px; padding: 0 9px; border-radius: 7px; font-size: 11px; box-shadow: none; white-space: nowrap; }
+.obs-selection-actions button { flex-shrink: 0; min-height: 28px; padding: 0 9px; border-radius: 7px; font-size: 11px; font-weight: 700; line-height: 1; box-shadow: none; white-space: nowrap; }
+.obs-selection-actions .analysis-btn { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
+.obs-selection-actions .analysis-btn:hover { color: #1d4ed8; background: #dbeafe; box-shadow: none; }
 .obs-selection-actions .sel-count-badge { flex-shrink: 0; margin: 0; white-space: nowrap; }
 .obs-selection-actions .obs-selection-clear { color: #47627d; background: #f2f6fb; border: 1px solid #d7e2ee; }
 .obs-share-badge { font-size: 10px; font-weight: 600; color: #7b899c; }
@@ -116,10 +118,12 @@
 .obs-conflict-dialog footer { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
 .obs-conflict-message { color: #ba2435; font-size: 12px; padding-top: 6px; }
 .obs-sheet .obs-table th:nth-last-child(2), .obs-sheet .obs-table td:nth-last-child(2) { width: 78px; }
-.obs-sheet .obs-table th.obs-detail-column, .obs-sheet .obs-table td.obs-detail-column { width: 44px; min-width: 44px; max-width: 44px; padding: 4px 2px; }
-.obs-list-detail-btn { min-width: 40px; min-height: 36px; padding: 2px 3px; border: 1px solid #cbdcf1; border-radius: 6px; background: #f2f7ff; color: #315f99; font: 700 11px/1 system-ui,sans-serif; cursor: pointer; }
+.obs-sheet .obs-table th:nth-child(3), .obs-sheet .obs-table td:nth-child(3) { width: 76px; }
+.obs-sheet .obs-table th.obs-detail-column, .obs-sheet .obs-table td.obs-detail-column { width: 68px; min-width: 68px; max-width: 68px; padding: 4px 2px; white-space: nowrap; }
+.obs-list-detail-btn { min-width: 40px; min-height: 28px; padding: 2px 3px; border: 1px solid #cbdcf1; border-radius: 6px; background: #f2f7ff; color: #315f99; font: 700 11px/1 system-ui,sans-serif; cursor: pointer; }
+.obs-list-detail-btn svg { display: block; width: 20px; height: 20px; margin: auto; }
 .obs-list-team-cell { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px; min-width: 0; }
-.obs-list-team-cell .obs-detail-team-badge { max-width: 100%; box-sizing: border-box; }
+.obs-list-team-cell .obs-detail-team-badge { justify-content: center; min-height: 28px; max-width: 100%; box-sizing: border-box; font-size: 11px; }
 .obs-list-team-cell .obs-detail-team-badge > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tracking-source-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 0 2px 4px; border-bottom: 1px solid #dfe7ef; }
 .tracking-source-heading > span { font-size: 13px; font-weight: 800; color: #243e56; }

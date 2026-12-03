@@ -8,6 +8,27 @@
   // 서버의 시간대 없는 추적 시각은 한국 시간으로 저장된다.
   const serverTime = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(value) && !/(Z|[+-]\d\d:?\d\d)$/i.test(value)
     ? value.replace(' ', 'T') + '+09:00' : value;
+  function registrationTime(value) {
+    if (value == null || value === '') return NaN;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+    let text = String(value).trim();
+    if (/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(text)) text = text.replace(' ', 'T') + 'Z';
+    return Date.parse(text);
+  }
+  function receptionStatuses(rows, now = Date.now()) {
+    const latest = new Map();
+    for (const row of rows || []) {
+      const code = String(row.bear_code || row.bearCode || '').trim().toUpperCase();
+      if (!code || code === '-') continue;
+      const time = row._registrationTimeUnknown ? NaN : registrationTime(row.created_at || row.ts);
+      if (!latest.has(code)) latest.set(code, NaN);
+      if (Number.isFinite(time) && time <= now && (!Number.isFinite(latest.get(code)) || time > latest.get(code))) latest.set(code, time);
+    }
+    return new Map([...latest].map(([code, time]) => {
+      const age = now - time;
+      return [code, !Number.isFinite(time) ? 'unknown' : age >= 365 * 86400000 ? 'long' : age >= 86400000 ? 'missing' : ''];
+    }));
+  }
   function merge(local, remote) {
     const result = new Map((local || []).map(row => ["origin:" + row.id, { ...row, local_id: row.id }]));
     // Prefer the newest server receipt when older uploads produced duplicates.
@@ -36,6 +57,7 @@
         team_color: row.team_color ?? payload.team_color ?? previous?.team_color ?? null,
         lat: Number(row.lat), lng: Number(row.lng), lat_dms: row.lat_dms || null, lng_dms: row.lng_dms || null,
         created_at: serverTime(row.source_created_at) || payload.created_at || previous?.created_at || serverTime(row.uploaded_at),
+        _registrationTimeUnknown: !(row.source_created_at || payload.created_at || previous?.created_at),
         shared_at: row.uploaded_at || previous?.shared_at || "shared",
         remoteOnly, isRealtime: remoteOnly,
         source_observation_ids: row.source_observation_ids ?? payload.source_observation_ids ?? previous?.source_observation_ids ?? null,
@@ -230,7 +252,7 @@
     }
     return {list,insert,markShared,removeUnshared,removeSharedCopies};
   }
-  const api = { merge, originId, createStore, createLocalStore };
+  const api = { merge, originId, createStore, createLocalStore, receptionStatuses };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.BearEstimateStore = api;
 })(typeof window !== "undefined" ? window : globalThis);

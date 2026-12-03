@@ -2,9 +2,29 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { merge, createStore, originId } = require('../public/js/realtime/bear-estimate-store');
+const { merge, createStore, originId, receptionStatuses } = require('../public/js/realtime/bear-estimate-store');
 const receipt = (id, origin, extra = {}) => ({ id, bear_estimate_id: origin, bear_code: 'KF-58', lat: 35.3, lng: 127.7, uploaded_at: '2026-10-29 10:00:00', ...extra });
 const draft = id => ({ id, bear_code: 'KF-58', lat: 35, lng: 127, created_at: '2026-10-28', source_observations: [{ id: 'observation-a' }] });
+
+test('reception status uses the latest registration for each code and exact elapsed thresholds', () => {
+  const now = Date.parse('2026-12-03T00:00:00Z');
+  const row = (bear_code, age) => ({ bear_code, created_at: new Date(now - age).toISOString() });
+  const day = 86400000;
+  const result = receptionStatuses([row('A', day - 1), row('B', day), row('C', 365 * day - 1), row('D', 365 * day), row('E', 400 * day), row('e', day - 1), { bear_code: 'F', created_at: 'invalid' }], now);
+  assert.deepEqual([...result], [['A', ''], ['B', 'missing'], ['C', 'missing'], ['D', 'long'], ['E', ''], ['F', 'unknown']]);
+});
+
+test('reception status uses local SQLite UTC and server KST registration times, never upload fallback', () => {
+  const now = Date.parse('2026-12-02T00:00:00Z');
+  const rows = merge([{ ...draft('local'), bear_code: 'LOCAL', created_at: '2026-12-01 00:00:00' }], [
+    receipt(1, 'remote', { bear_code: 'REMOTE', source_created_at: '2026-12-01 09:00:00' }),
+    receipt(2, 'unknown', { bear_code: 'UNKNOWN', uploaded_at: '2020-01-01 00:00:00' })
+  ]);
+  const result = receptionStatuses(rows, now);
+  assert.equal(result.get('LOCAL'), 'missing');
+  assert.equal(result.get('REMOTE'), 'missing');
+  assert.equal(result.get('UNKNOWN'), 'unknown');
+});
 
 test('merged positions sort by actual registration time across UTC, KST and SQLite dates',()=>{
   const rows=merge([
