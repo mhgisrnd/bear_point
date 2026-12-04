@@ -28,7 +28,7 @@
     let baseSources=[],tileNotice='';
     const wide=root.matchMedia('(min-width:900px) and (orientation:landscape)');
     const reducedMotion=root.matchMedia('(prefers-reduced-motion: reduce)');
-    let animationFrame=null,animationStart=null,lastAnimationPaint=0,routeStroke=null,currentPulses=[];
+    let animationFrame=null,animationStart=null,lastAnimationPaint=0,routeStroke=null,currentPulses=[],drawnResolution=null;
     function stopAnimation(){
       if(animationFrame!==null)root.cancelAnimationFrame?.(animationFrame);
       animationFrame=null;animationStart=null;lastAnimationPaint=0;
@@ -65,6 +65,16 @@
       line.textContent='위도 '+row.lat.toFixed(6)+' · 경도 '+row.lng.toFixed(6);
       return line;
     }
+    function listDetails(row){
+      const fields=document.createElement('div');fields.className='estimate-history-fields';
+      for(const [label,value] of [['담당자',row.owner||'미지정'],['팀',row.team_name||'미지정'],['위치',row.admin_region||row.place||'미지정']]){
+        const field=document.createElement('span');field.className='estimate-history-field';
+        const name=document.createElement('span');name.className='estimate-history-field-label';name.textContent=label;
+        const text=document.createElement('span');text.className='estimate-history-field-value';text.textContent=value;
+        field.append(name,text);fields.appendChild(field);
+      }
+      fields.appendChild(coordinateLabel(row));return fields;
+    }
     function setExpanded(expanded,refit=true){
       dialog.classList.toggle('is-expanded',expanded);list.hidden=!expanded;card.hidden=expanded;
       const label=expanded?'이력 목록 접기':'이력 목록 펼치기';toggle.setAttribute('aria-label',label);toggle.title=label;toggle.setAttribute('aria-expanded',String(expanded));
@@ -86,8 +96,7 @@
         const button=document.createElement('button');button.type='button';button.dataset.record=row.id;button.setAttribute('aria-pressed',String(row.id===selected));
         button.dataset.current=String(row.id===currentId);
         button.appendChild(title(row,visible.indexOf(row)));
-        const text=document.createElement('small');text.textContent=details(row)+' · '+(row.admin_region||row.place||'위치 미지정');button.appendChild(text);
-        button.appendChild(coordinateLabel(row));
+        button.appendChild(listDetails(row));
         button.addEventListener('click',()=>select(row.id,true));list.appendChild(button);
       }
       if(!rows.length){const empty=document.createElement('p');empty.className='estimate-history-empty';empty.textContent='조회 기간에 이력이 없습니다.';list.appendChild(empty);}
@@ -138,7 +147,12 @@
         }
       }
       const resolution=map?.getView().getResolution?.()||1;
-      model.groupPoints(points,resolution).forEach(group=>{
+      drawnResolution=resolution;
+      const view=map?.getView(), maxZoom=view?.getMaxZoom?.(), zoom=view?.getZoom?.();
+      const atMaxZoom=Number.isFinite(maxZoom)&&Number.isFinite(zoom)&&zoom>=maxZoom-0.001;
+      const currentIndex=visible.findIndex(row=>row.id===currentId);
+      let selectedIndex=visible.findIndex(row=>row.id===selected),indexedSelection=selected;
+      model.groupPoints(points,resolution,atMaxZoom?0:36).forEach(group=>{
         const ids=group.indices.map(index=>visible[index].id),multiple=ids.length>1;
         const feature=new ol.Feature(new ol.geom.Point(group.coordinate));feature.set('recordIds',ids);
         feature.set('recordIndices',group.indices);
@@ -148,9 +162,8 @@
         feature.setStyle(()=>{
           const key=selected+':'+currentId;
           if(cachedKey===key)return cachedStyles;
+          if(indexedSelection!==selected){indexedSelection=selected;selectedIndex=visible.findIndex(row=>row.id===selected);}
           const chosen=ids.includes(selected),latest=ids.includes(currentId),index=group.indices[0];
-          const currentIndex=visible.findIndex(row=>row.id===currentId);
-          const selectedIndex=visible.findIndex(row=>row.id===selected);
           const badge=multiple?root.BearEstimateHistoryMarkers.badge(group.indices,selectedIndex,currentIndex):null;
           feature.set('historyBadge',badge,true);
           const marker=badge||root.BearEstimateHistoryMarkers.single(index,selectedIndex,currentIndex);
@@ -196,7 +209,10 @@
       const center=initial?coords(initial):ol.proj.transform([127.6,35.3],'EPSG:4326',projection);
       map=new ol.Map({target:mapTarget,layers,view:new ol.View({projection,resolutions,center,zoom:15,constrainRotation:false}),controls:ol.control.defaults.defaults({zoom:false,rotate:false})});
       map.on('singleclick',event=>{
-        const feature=map.forEachFeatureAtPixel(event.pixel,feature=>feature.get('recordIds')?feature:undefined,{layerFilter:layer=>layer===vector,hitTolerance:8});
+        const hits=[];
+        map.forEachFeatureAtPixel(event.pixel,feature=>{if(feature.get('recordIds'))hits.push(feature);},{layerFilter:layer=>layer===vector,hitTolerance:8});
+        if(hits.length>1){openGroup([...new Set(hits.flatMap(feature=>feature.get('recordIds')))]);return;}
+        const feature=hits[0];
         if(!feature)return;
         const ids=feature.get('recordIds');
         if(ids.length===1){focusMarkerRecord(ids[0]);return;}
@@ -205,7 +221,8 @@
         const index=anchor?root.BearEstimateHistoryMarkers.hitIndex(badge,event.pixel[0]-anchor[0]+badge.width/2,event.pixel[1]-anchor[1]+badge.height):null;
         if(index!==null)focusMarkerRecord(visible[index].id);else openGroup(ids);
       });
-      map.on('moveend',draw);
+      map.on('movestart',stopAnimation);
+      map.on('moveend',()=>{if(map?.getView().getResolution?.()!==drawnResolution)draw();else startAnimation();});
     }
     function close(){
       stopAnimation();routeStroke=null;currentPulses=[];
