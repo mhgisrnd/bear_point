@@ -1291,7 +1291,8 @@ window.createObsListModule = function createObsListModule({
       ['단일 관측', '방향각에 편각을 더한 방향으로, 지정한 거리만큼 이동한 위치를 추정합니다.'],
       ['교차 분석', '관측점들의 방향이 만나는 위치를 추정합니다. 교차점이 여러 개면 평균 위치를 사용합니다.'],
       ['방위각 보정', '설정 → 현장 기능 → 방위각 보정에 저장한 편각을 사용합니다. 관측점에 저장된 방향각은 변경하지 않습니다.'],
-      ['분석 조건', '평행한 방향, 뒤쪽 교차, 거리 제한 초과 등으로 관측 결과가 일치하지 않으면 분석할 수 없습니다.']
+      ['분석 조건', '평행한 방향, 뒤쪽 교차, 거리 제한 초과 등으로 관측 결과가 일치하지 않으면 분석할 수 없습니다.'],
+      ['추가 판정 기준', '교차각이 5° 미만이거나 교점이 평균 위치에서 500m를 넘으면 분석을 중단합니다. 현장 검증을 위한 임시 기준입니다.']
     ]) {
       const item = document.createElement('li');
       const heading = document.createElement('strong'); heading.textContent = label;
@@ -1341,6 +1342,15 @@ window.createObsListModule = function createObsListModule({
     errorEl.style.fontSize = "12px";
     errorEl.style.fontWeight = "700";
     errorEl.style.color = "#fecaca";
+    errorEl.setAttribute('role', 'alert');
+    const errorDetails = document.createElement('details');
+    errorDetails.className = 'analysis-error-details';
+    errorDetails.hidden = true;
+    const errorSummary = document.createElement('summary');
+    errorSummary.textContent = '상세 보기';
+    const errorContent = document.createElement('div');
+    errorContent.className = 'analysis-error-details__content';
+    errorDetails.append(errorSummary, errorContent);
 
     const actions = document.createElement("div");
     actions.id = "analysis-dialog-actions";
@@ -1392,6 +1402,7 @@ window.createObsListModule = function createObsListModule({
     panel.appendChild(header);
     panel.appendChild(desc);
     panel.appendChild(errorEl);
+    panel.appendChild(errorDetails);
     panel.appendChild(body);
 
     overlay.appendChild(panel);
@@ -1405,6 +1416,8 @@ window.createObsListModule = function createObsListModule({
       distanceInput,
       handleHint,
       errorEl,
+      errorDetails,
+      errorContent,
       cancelBtn,
       applyBtn,
       resolve: null
@@ -1475,7 +1488,10 @@ window.createObsListModule = function createObsListModule({
   }
 
   window.addEventListener('bearpoint:declination-changed', () => {
-    if (analysisOptionsDialogState?.resolve) analysisOptionsDialogState.refreshPreview?.();
+    if (analysisOptionsDialogState?.resolve) {
+      analysisOptionsDialogState.clearError?.();
+      analysisOptionsDialogState.refreshPreview?.();
+    }
   });
 
   function getAnalysisDeclinationDeg() {
@@ -1490,6 +1506,46 @@ window.createObsListModule = function createObsListModule({
     const defaults = defaultValues || {};
     const previewItems = Array.isArray(selectedItems) ? selectedItems : [];
     let previewDraft = null;
+    let diagnosticGroups = [];
+
+    function clearAnalysisError() {
+      dialog.errorEl.textContent = '';
+      dialog.errorDetails.hidden = true;
+      dialog.errorDetails.open = false;
+      dialog.errorContent.replaceChildren();
+      diagnosticGroups = [];
+    }
+
+    function showAnalysisError(result) {
+      clearAnalysisError();
+      const data = result?.diagnostics || {};
+      diagnosticGroups = data.groups || [];
+      dialog.errorEl.textContent = '⚠️ ' + (diagnosticGroups.length > 1
+        ? '관측선이 서로 다른 위치에 모여 있습니다.'
+        : result?.message || '위치분석 실패');
+      const label = id => getObservationLabel(previewItems.find(item => String(item.id) === String(id))) || '관측점';
+      const addLine = text => {
+        const line = document.createElement('div');
+        line.className = 'analysis-error-details__line';
+        line.textContent = text;
+        dialog.errorContent.appendChild(line);
+      };
+      for (const [index, group] of diagnosticGroups.entries()) {
+        addLine(`그룹 ${index + 1} · ${group.ids.length}개: ${group.ids.map(label).join(', ')}`);
+      }
+      if (data.observationIds?.length) addLine(`확인이 필요한 관측점: ${data.observationIds.map(label).join(', ')}`);
+      for (const pair of data.pairs || []) {
+        if (pair.kind === 'ok') continue;
+        const reason = { parallel: '관측 방향이 평행합니다.', nearParallel: `관측 방향이 거의 평행합니다 (교차각 ${pair.angleDeg.toFixed(1)}°).`, backward: '관측 방향 앞쪽에서 교차하지 않습니다.', outOfRange: '교차점이 거리 제한을 벗어났습니다.' }[pair.kind];
+        if (reason) addLine(`${pair.ids.map(label).join(' · ')}: ${reason}`);
+        if (pair.kind !== 'parallel' && pair.kind !== 'nearParallel' && pair.angleDeg < data.minCrossingAngleDeg) addLine(`  관측 방향도 거의 평행합니다 (교차각 ${pair.angleDeg.toFixed(1)}°).`);
+      }
+      if (Number.isFinite(data.spreadM) && data.spreadM > data.maxSpreadM) addLine(`교점이 평균 위치에서 최대 ${Math.round(data.spreadM).toLocaleString()}m 떨어져 있습니다 (기준 ${data.maxSpreadM}m).`);
+      if (diagnosticGroups.length > 1) addLine('각 그룹의 관측 시간과 방향각을 확인한 뒤 다시 선택해 주세요.');
+      dialog.errorDetails.hidden = !dialog.errorContent.childElementCount;
+      dialog.refreshPreview(true);
+    }
+    dialog.clearError = clearAnalysisError;
 
     function parseDistanceValue(rawValue) {
       const raw = String(rawValue == null ? "" : rawValue).trim();
@@ -1519,6 +1575,7 @@ window.createObsListModule = function createObsListModule({
       return {
         distanceLimitM,
         declinationDeg,
+        diagnosticGroups,
         sourceObservations: previewItems.map((original) => {
           const item = previewDraft && String(original.id) === previewDraft.id ? { ...original, ...previewDraft.values } : original;
           return ({
@@ -1534,7 +1591,7 @@ window.createObsListModule = function createObsListModule({
     }
 
     dialog.distanceInput.value = String(defaults.distanceLimitM ?? 10000);//반경 기본값 설정
-    dialog.errorEl.textContent = "";
+    clearAnalysisError();
     dialog.body.style.removeProperty("grid-template-columns");
     dialog.overlay.style.display = "flex";
     const help = dialog.desc.querySelector('details');
@@ -1557,10 +1614,11 @@ window.createObsListModule = function createObsListModule({
     dialog.setDistanceFromMap = distance => {
       if (!Number.isFinite(distance) || distance < 1) return;
       dialog.distanceInput.value = String(Math.max(1, Math.round(distance)));
-      dialog.errorEl.textContent = '';
+      clearAnalysisError();
       dialog.refreshPreview(true);
     };
     dialog.previewEdit = (id, values) => {
+      clearAnalysisError();
       previewDraft = id && values ? { id: String(id), values } : null;
       dialog.refreshPreview(true);
     };
@@ -1568,6 +1626,7 @@ window.createObsListModule = function createObsListModule({
       const index = previewItems.findIndex(item => String(item.id) === String(updated.id));
       if (index < 0) return;
       previewItems[index] = { ...previewItems[index], ...updated };
+      clearAnalysisError();
       previewDraft = null;
       dialog.refreshPreview(true);
     };
@@ -1581,7 +1640,7 @@ window.createObsListModule = function createObsListModule({
       }
 
       dialog.distanceInput.oninput = function () {
-        dialog.errorEl.textContent = "";
+        clearAnalysisError();
         emitAnalysisPreview(buildPreviewPayload());
       };
 
@@ -1592,7 +1651,9 @@ window.createObsListModule = function createObsListModule({
       dialog.applyBtn.onclick = function () {
         const distanceValidation = parseDistanceValue(dialog.distanceInput.value);
         if (!distanceValidation.ok) {
+          clearAnalysisError();
           dialog.errorEl.textContent = distanceValidation.message;
+          dialog.refreshPreview(true);
           triggerLightErrorVibration();
           dialog.distanceInput.focus();
           return;
@@ -1604,9 +1665,7 @@ window.createObsListModule = function createObsListModule({
         if (typeof onApplyAnalysis === "function") {
           analysisResult = onApplyAnalysis({ distanceLimitM, declinationDeg });
           if (!analysisResult || !analysisResult.ok) {
-            dialog.errorEl.textContent = analysisResult && analysisResult.message
-              ? `⚠️ ${analysisResult.message}`
-              : "⚠️ 위치분석 실패";
+            showAnalysisError(analysisResult);
             triggerLightErrorVibration();
             return;
           }

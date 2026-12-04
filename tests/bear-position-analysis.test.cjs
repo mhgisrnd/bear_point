@@ -39,3 +39,40 @@ test('two bearings retain intersection analysis and range rejection', () => {
   assert.ok(Math.abs(result.result.lng - 127) < 1e-9);
   assert.equal(analyze(observations, { distanceLimitM: 100 }).ok, false);
 });
+
+test('near-parallel Bluetooth observations cannot create a misleading average', () => {
+  const rows = [
+    ['2', 35.2580246, 127.6056904, 143], ['3', 35.2571473, 127.6012516, 105],
+    ['4', 35.2534248, 127.598141, 66], ['5', 35.2463741, 127.5900576, 64]
+  ].map(([id, lat, lng, heading]) => ({ id, lat, lng, heading, bearCode: 'MH-001' }));
+  const result = analyze(rows, { distanceLimitM: 10000, declinationDeg: -7 });
+  assert.equal(result.code, 'UNRELIABLE_INTERSECTIONS');
+  assert.ok(result.diagnostics.spreadM > 5000);
+  const pair = result.diagnostics.pairs.find(p => p.ids.join('-') === '4-5');
+  assert.equal(pair.kind, 'nearParallel');
+  assert.ok(Math.abs(pair.angleDeg - 2) < 1e-9);
+});
+
+test('failure diagnostics identify each problematic pair and its cause', () => {
+  const rows = [
+    { ...observation, id: 'a', heading: 0 },
+    { ...observation, id: 'b', lat: 37.01, lng: 126.99, heading: 90 },
+    { ...observation, id: 'c', lat: 37.02, lng: 127.01, heading: 0 }
+  ];
+  const result = analyze(rows, { distanceLimitM: 3000, declinationDeg: -7 });
+  assert.equal(result.ok, false);
+  assert.equal(result.diagnostics.pairs.length, 3);
+  assert.equal(result.diagnostics.pairs.find(p => p.ids.join('-') === 'a-c').kind, 'parallel');
+});
+
+test('spatially distinct intersection clusters expose independent groups', () => {
+  function ray(id, north, east, heading) {
+    return { id, bearCode: 'B1', lat: 37 + north / 111319.49, lng: 127 + east / (111319.49 * Math.cos(37 * Math.PI / 180)), heading };
+  }
+  const rows = [ray('a', -100, 0, 0), ray('b', 0, -100, 90), ray('c', -100, -100, 45),
+    ray('d', 2900, 6500, 0), ray('e', 3000, 6400, 90), ray('f', 2900, 6400, 45), ray('g', 3100, 6400, 135)];
+  const result = analyze(rows, { distanceLimitM: 10000 });
+  assert.equal(result.ok, false);
+  const groups = result.diagnostics.groups.map(g => [...g.ids].sort().join('')).sort();
+  assert.deepEqual([...groups], ['abc', 'defg']);
+});

@@ -48,6 +48,9 @@ body.bp-map-dock #mobile-map-dock { position: fixed; left: var(--safe-left,0px);
 .mobile-dock-chevron svg { width: 18px; height: 18px; transition: transform .18s ease; }
 body.bp-map-dock .mobile-dock-head { padding-right: 44px; }
 body.bp-map-dock .mobile-dock-chevron { position: absolute; right: 10px; top: 6px; bottom: 3px; margin: auto 0; }
+/* 드래그 표시 아래에 제목과 버튼이 겹치지 않도록 공통 여백을 둔다. */
+body.bp-map-dock #mobile-map-dock:not([data-menu="settings"]) .mobile-dock-head { padding-top: 14px; }
+body.bp-map-dock #mobile-map-dock:not([data-menu="settings"]) .mobile-dock-chevron { top: 14px; }
 body.bp-mobile-dock #mobile-map-dock.is-sliding .mobile-dock-content { flex: 1 1 auto; max-height: none; pointer-events: none; }
 body.bp-mobile-dock #mobile-map-dock.is-sliding .mobile-dock-content * { pointer-events: none !important; }
 .is-expanded .mobile-dock-chevron svg { transform: rotate(180deg); }

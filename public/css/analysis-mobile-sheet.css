@@ -1,6 +1,11 @@
 #analysis-dialog-desc { word-break: keep-all; overflow-wrap: break-word; }
 .analysis-distance-hint { color: #527092; font-size: 11px; font-weight: 600; line-height: 1.4; }
 .analysis-distance-hint[hidden] { display: none; }
+.analysis-error-details { color: #f8fafc; font-size: 12px; line-height: 1.5; min-width: 0; }
+.analysis-error-details[hidden] { display: none; }
+.analysis-error-details summary { cursor: pointer; font-weight: 700; padding: 5px 0; }
+.analysis-error-details__content { max-height: min(30vh, 200px); overflow-y: auto; overscroll-behavior: contain; }
+.analysis-error-details__line { padding: 5px 0; border-top: 1px solid #ffffff40; overflow-wrap: anywhere; }
 #analysis-dialog-desc .analysis-preview-hint { margin: 0 0 5px; }
 #analysis-dialog-desc .analysis-help { display: grid; gap: 8px; margin: 6px 0 0; padding: 0 0 0 16px; white-space: normal; line-height: 1.6; }
 #analysis-dialog-desc .analysis-help li { display: grid; gap: 2px; }
@@ -62,6 +67,9 @@
   #analysis-dialog-actions button:last-child { color: #425970 !important; border: 1px solid #cbd7e4 !important; background: #f1f5f9 !important; }
   #analysis-dialog-error { color: #b42318 !important; min-height: 0 !important; }
   #analysis-dialog-error:empty { display: none; }
+  #analysis-dialog-panel .analysis-error-details { color: #354e68; }
+  #analysis-dialog-panel .analysis-error-details summary { color: #2456a4; }
+  #analysis-dialog-panel .analysis-error-details__line { border-color: #dce4ed; }
   #analysis-save-sheet .analysis-save-title { color: #243c56 !important; border-color: #e2e8f0 !important; padding: 10px 12px !important; text-align: left !important; }
   #analysis-save-sheet .analysis-save-fields { padding: 8px 12px !important; gap: 6px !important; overflow-y: auto; min-height: 0; }
   #analysis-save-sheet .analysis-save-fields label { color: #425970 !important; }

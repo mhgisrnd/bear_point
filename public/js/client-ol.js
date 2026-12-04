@@ -2876,6 +2876,14 @@
         });
       }
 
+      if (kind === "preview-diagnostic-group") {
+        const color = feature.get('color');
+        return new ol.style.Style({
+          image: new ol.style.Circle({ radius: 15, fill: new ol.style.Fill({ color }), stroke: new ol.style.Stroke({ color: '#fff', width: 3 }) }),
+          text: new ol.style.Text({ text: String(feature.get('groupNumber')), font: 'bold 14px sans-serif', fill: new ol.style.Fill({ color: '#fff' }) })
+        });
+      }
+
       return null;
     }
   });
@@ -5121,10 +5129,13 @@
   const editingDirectionLayer = new ol.layer.Vector({ source: editingDirectionSource, style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(37,99,235,0.85)', width: 2.5, lineDash: [8, 5] }) }) });
   map.addLayer(editingDirectionLayer);
   let editingDirectionDraft = null;
+  function syncSelectedDirectionVisibility() {
+    selectedDirectionLayer.setVisible(selectedDirectionVisible && !analysisSelectedObservationsOnly && !editingDirectionDraft && !editorHistoryActive && !analysisPreviewSource.getFeatures().length && !currentAnalysisPoint);
+  }
   function updateEditingDirection() {
     editingDirectionSource.clear();
     const item = editingDirectionDraft;
-    selectedDirectionLayer.setVisible(selectedDirectionVisible && !analysisSelectedObservationsOnly && !item && !editorHistoryActive);
+    syncSelectedDirectionVisibility();
     if (!item || analysisSelectedObservationsOnly || !Number.isFinite(item.heading)) return;
     const start = mapCoordFromWgs84(item.lat, item.lng), angle = getObservationMapHeading(item.heading) * Math.PI / 180;
     const end = [start[0] + Math.sin(angle) * 10000, start[1] + Math.cos(angle) * 10000];
@@ -5150,7 +5161,7 @@
     setVisible: function (visible) {
       observationMarkerLayer.setVisible(!!visible);
       selectedDirectionVisible = !!visible;
-      selectedDirectionLayer.setVisible(selectedDirectionVisible && !analysisPreviewSource.getFeatures().length);
+      syncSelectedDirectionVisibility();
       if (!visible && observationPopupEl._observationData) closeObservationPopup();
     },
     animateMarkerToCoordinate: function (feature, fromLatLng, toLatLng) {
@@ -6683,6 +6694,15 @@
       }
     }
 
+    (previewPayload.diagnosticGroups || []).forEach(function (group, index) {
+      if (!Number.isFinite(group.lat) || !Number.isFinite(group.lng)) return;
+      const marker = new ol.Feature({ geometry: new ol.geom.Point(mapCoordFromWgs84(group.lat, group.lng)) });
+      marker.set('kind', 'preview-diagnostic-group');
+      marker.set('groupNumber', index + 1);
+      marker.set('color', ['#7c3aed', '#c2410c', '#087f8c', '#be185d'][index % 4]);
+      analysisPreviewSource.addFeature(marker);
+    });
+
     analysisViewportExtent = window.BearAnalysisViewport?.extent(origins, rayEndPoints.map(ray => ray.end), intersections, distanceLimitM) || null;
     if (!previewPayload.preserveViewport) fitAnalysisViewport({ duration: 0 });
     window.requestAnimationFrame(updateAnalysisDistanceHint);
@@ -6861,6 +6881,7 @@
     if (analysisRegionField) analysisRegionField.reset();
     if (analysisRealtimeShareInputEl) analysisRealtimeShareInputEl.checked = true;
     currentAnalysisPoint = null;
+    syncSelectedDirectionVisibility();
   }
 
   // 추정 위치 근처에 뜨는 저장/취소 액션바 오버레이를 1회 생성한다.
@@ -7275,6 +7296,7 @@
     clearAnalysisEstimateVisuals();
     if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
     currentAnalysisPoint = point; // clearAnalysisEstimateVisuals 이후에 재설정해야 null이 안 됨
+    syncSelectedDirectionVisibility();
 
     const estimateCoord = mapCoordFromWgs84(point.lat, point.lng);
 
@@ -8302,7 +8324,7 @@
         controlsManager.deactivateMeasure("analysis");
       }
       renderAnalysisInputPreview(previewPayload);
-      selectedDirectionLayer.setVisible(selectedDirectionVisible && !previewPayload);
+      syncSelectedDirectionVisibility();
     },
     onClearAnalysisEstimate: function () {
       clearAnalysisEstimateVisuals();

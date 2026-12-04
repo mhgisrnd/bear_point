@@ -34,7 +34,8 @@
 //
 //   ⑥ 교차점 퍼짐 거리(spreadM) 계산
 //      - 유효 교차점 중 평균 위치에서 가장 먼 거리
-//      - 결과 참고값이며 분석 성공 여부에는 사용하지 않음
+//      - 임시 기준 500m를 초과하면 실패 처리
+//      - 교차각 5° 미만인 조합도 불안정하므로 실패 처리
 //
 //   ⑦ 결과 계산
 //      - 유효 교차점들의 산술평균 (averagePoint)
@@ -45,6 +46,9 @@
 
 (function initBearPositionAnalysisModule() {
   const EARTH_RADIUS_M = 6378137;
+  // 현장 검증 전 임시 기준. 방향 차이는 0°와 180° 양쪽의 평행을 포함한다.
+  const MIN_CROSSING_ANGLE_DEG = 5;
+  const MAX_INTERSECTION_SPREAD_M = 500;
 
   // 도(degree) → 라디안 변환. 삼각함수 계산에 필요.
   function toRadians(deg) {
@@ -184,16 +188,16 @@
 
     for (const obs of observations) {
       if (String(obs.bearCode || "").trim() !== bearCode) {
-        return { ok: false, code: "MISMATCH_BEAR_CODE", message: "동일한 코드 관측점만 함께 분석할 수 있습니다." };
+        return { ok: false, code: "MISMATCH_BEAR_CODE", message: "동일한 코드 관측점만 함께 분석할 수 있습니다.", observationIds: [obs.id] };
       }
 
       if (!Number.isFinite(Number(obs.lat)) || !Number.isFinite(Number(obs.lng))) {
-        return { ok: false, code: "INVALID_COORDINATE", message: "좌표가 올바르지 않은 관측점이 있습니다." };
+        return { ok: false, code: "INVALID_COORDINATE", message: "좌표가 올바르지 않은 관측점이 있습니다.", observationIds: [obs.id] };
       }
 
       const headingDeg = parseHeadingDegrees(obs.heading);
       if (!Number.isFinite(headingDeg)) {
-        return { ok: false, code: "INVALID_HEADING", message: "방향각(heading) 값이 없는 관측점이 있습니다." };
+        return { ok: false, code: "INVALID_HEADING", message: "방향각이 올바르지 않은 관측점이 있습니다.", observationIds: [obs.id] };
       }
     }
 
@@ -208,7 +212,7 @@
         ok: false,
         code: validation.code,
         message: validation.message,
-        diagnostics: null
+        diagnostics: validation.observationIds ? { observationIds: validation.observationIds } : null
       };
     }
 
@@ -265,29 +269,57 @@
     let parallelCount = 0;   // 두 방위선이 평행하여 교차점을 구할 수 없는 쌍의 수
     let backwardCount = 0;   // 교차점이 관측자 뒤쪽(t<0)에 생기는 쌍의 수 → 방위각 오입력 의심
     let outOfRangeCount = 0; // 교차점이 거리 제한(maxDistanceM) 밖에 위치하는 쌍의 수
+    const pairs = [];
     const totalPairCount = (rays.length * (rays.length - 1)) / 2; // 관측점 간 가능한 쌍 조합 수
 
     for (let i = 0; i < rays.length - 1; i += 1) {
       for (let j = i + 1; j < rays.length; j += 1) {
         const inter = lineIntersection(rays[i], rays[j]);
+        const delta = Math.abs(rays[i].adjustedBearing - rays[j].adjustedBearing) % 180;
+        const angleDeg = Math.min(delta, 180 - delta);
+        const pair = { ids: [rays[i].id, rays[j].id], angleDeg, kind: "ok" };
+        pairs.push(pair);
         if (inter.kind !== "ok") {
+          pair.kind = "parallel";
           parallelCount += 1;
           continue;
         }
 
         if (inter.t1 < 0 || inter.t2 < 0) {
+          pair.kind = "backward";
           backwardCount += 1;
           continue;
         }
 
         if (inter.t1 > maxDistanceM || inter.t2 > maxDistanceM) {
+          pair.kind = "outOfRange";
           outOfRangeCount += 1;
           continue;
         }
 
+        pair.point = inter.point;
+        if (angleDeg < MIN_CROSSING_ANGLE_DEG) pair.kind = "nearParallel";
         intersections.push(inter.point);
       }
     }
+
+    // 가까운 교점들만 같은 후보 그룹으로 취급한다. 각 그룹의 모든 관측점 쌍이
+    // 그 영역에서 교차하고 다른 그룹과 겹치지 않을 때만 그룹으로 안내한다.
+    const clusters = [];
+    for (const pair of pairs.filter(p => p.kind === "ok")) {
+      const cluster = clusters.find(c => c.every(p => Math.hypot(p.point[0] - pair.point[0], p.point[1] - pair.point[1]) <= MAX_INTERSECTION_SPREAD_M * 2));
+      if (cluster) cluster.push(pair); else clusters.push([pair]);
+    }
+    const candidates = clusters.map(cluster => {
+      const ids = [...new Set(cluster.flatMap(p => p.ids))];
+      if (cluster.length !== ids.length * (ids.length - 1) / 2) return null;
+      const center = averagePoint(cluster.map(p => p.point));
+      if (maxDistanceFrom(cluster.map(p => p.point), center) > MAX_INTERSECTION_SPREAD_M) return null;
+      return { ids, ...toLatLng(center[0], center[1], originLat) };
+    }).filter(Boolean);
+    // 다른 그룹과 겹치는 작은 후보는 제외하고, 같은 크기의 겹침은 모호하게 취급한다.
+    const groups = candidates.filter(group => !candidates.some(other => other !== group && other.ids.length >= group.ids.length && other.ids.some(id => group.ids.includes(id))));
+    const diagnostics = { totalPairCount, parallelCount, backwardCount, outOfRangeCount, pairs, groups: groups.length > 1 ? groups : [], minCrossingAngleDeg: MIN_CROSSING_ANGLE_DEG, maxSpreadM: MAX_INTERSECTION_SPREAD_M };
 
     if (intersections.length === 0) {
       let message = "잘못된 관측입니다. -> 교차점 없음";
@@ -305,12 +337,7 @@
         ok: false,
         code,
         message,
-        diagnostics: {
-          intersectionsCount: 0,
-          parallelCount,
-          backwardCount,
-          outOfRangeCount
-        }
+        diagnostics: { ...diagnostics, intersectionsCount: 0 }
       };
     }
 
@@ -321,19 +348,21 @@
         ok: false,
         code: "INCONSISTENT_INTERSECTIONS",
         message: "잘못된 관측입니다. -> 교차점 불일치",
-        diagnostics: {
-          intersectionsCount: intersections.length,
-          totalPairCount,
-          parallelCount,
-          backwardCount,
-          outOfRangeCount,
-          strictRejected: true
-        }
+        diagnostics: { ...diagnostics, intersectionsCount: intersections.length, strictRejected: true }
       };
     }
 
     const center = averagePoint(intersections);
     const spreadM = maxDistanceFrom(intersections, center);
+
+    if (pairs.some(pair => pair.kind === "nearParallel") || spreadM > MAX_INTERSECTION_SPREAD_M) {
+      return {
+        ok: false,
+        code: "UNRELIABLE_INTERSECTIONS",
+        message: diagnostics.groups.length > 1 ? "관측선이 서로 다른 위치에 모여 있습니다." : "관측선이 거의 평행하거나 교점이 넓게 분산되어 있습니다.",
+        diagnostics: { ...diagnostics, intersectionsCount: intersections.length, spreadM }
+      };
+    }
 
     const estimatedLatLng = toLatLng(center[0], center[1], originLat);
     return {
