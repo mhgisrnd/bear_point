@@ -58,6 +58,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var regHeadingEl = document.getElementById("reg-heading");
   var regBearEl = document.getElementById("reg-bear");
   var regFrequencyEl = document.getElementById("reg-frequency");
+  var frequencyNoticeEl = document.getElementById("reg-frequency-notice");
+  var strengthNoticeEl = document.getElementById("reg-strength-notice");
   var frequencyCode = "";
   var btnBearFind = document.getElementById("btn-bear-find");
   var bearPickerEl = document.getElementById("bear-picker");
@@ -359,6 +361,12 @@ window.createObsRegisterModule = function createObsRegisterModule({
       return value && Number.isSafeInteger(value.hz) ? value : null;
     } catch (_) { return null; }
   }
+  function syncDependentSelects() {
+    if (frequencyNoticeEl && regFrequencyEl) frequencyNoticeEl.hidden = !regFrequencyEl.disabled;
+    var noFrequency = !readFrequency();
+    if (detectorStrengthEl) detectorStrengthEl.disabled = noFrequency;
+    if (strengthNoticeEl) strengthNoticeEl.hidden = !noFrequency;
+  }
   function refreshFrequencyOptions(preserve, selected) {
     if (!regFrequencyEl) return;
     var code = String(regBearEl?.value || "").trim();
@@ -379,6 +387,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
     });
     regFrequencyEl.value = chosen ? frequencyValue(chosen.hz, chosen.slot) : "";
     regFrequencyEl.disabled = !frequencies.length;
+    syncDependentSelects();
   }
 
   async function loadBearEntityCatalog() {
@@ -833,6 +842,33 @@ window.createObsRegisterModule = function createObsRegisterModule({
     };
   }
 
+  async function confirmBearCode(code) {
+    var catalog = null;
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 4000) : null;
+    try {
+      var response = await fetch(getBearEntityApiUrl(), { cache: "no-store", ...(controller ? { signal: controller.signal } : {}) });
+      if (!response.ok) throw new Error("catalog unavailable");
+      var data = await response.json();
+      if (!data || data.ok !== true || !Array.isArray(data.items)) throw new Error("invalid catalog");
+      catalog = normalizeBearEntities(data.items);
+      if (catalog.length) setBearEntityItems(data.items);
+    } catch (_) {
+      // A stale cache cannot establish that a code is unregistered.
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
+    var matches = function (items) { return items.some(function (item) { return item.bearCode === code; }); };
+    if (catalog ? matches(catalog) : matches(bearEntityItems)) return true;
+    var title = catalog ? "등록되지 않은 개체번호" : "개체번호 확인 불가";
+    var message = catalog
+      ? "개체 목록에 없는 번호입니다. 입력한 번호로 관측점을 등록하시겠습니까?\n개체번호: " + code
+      : "개체 목록을 불러오지 못해 등록 여부를 확인할 수 없습니다. 입력한 번호로 계속하시겠습니까?\n개체번호: " + code;
+    return typeof window.__bpShowConfirmDialog === "function"
+      ? window.__bpShowConfirmDialog({ title: title, message: message, confirmText: "계속", cancelText: "취소", blurInput: true })
+      : window.confirm(message);
+  }
+
   // 제출 버튼 진입점으로, payload 생성부터 저장 후 콜백 호출까지 처리한다.
   async function confirmSdrFrequency(code) {
     if (sdrFrequencyHz === null) return true;
@@ -865,6 +901,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       clearAllValidationErrors();
       var identity = await getRegistrationIdentity();
       var observation = buildObservationPayload(identity);
+      if (!await confirmBearCode(observation.bearCode)) return;
       if (!await confirmSdrFrequency(observation.bearCode)) return;
       await attachBoundary(observation);
       var detectors = collectDetectorRows();
@@ -926,6 +963,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
         heading: latestLive.heading
       };
       var editedObservation = buildObservationEditPayload(baseObservation);
+      if (editedObservation.bearCode !== editBaseline?.bear && !await confirmBearCode(editedObservation.bearCode)) return;
       editedObservation.editRevision = editingRevision;
       var detectors = collectDetectorRows();
 
@@ -1830,6 +1868,13 @@ window.createObsRegisterModule = function createObsRegisterModule({
         clearCoreFieldError(regBearEl);
       });
     }
+    if (regFrequencyEl) regFrequencyEl.addEventListener("change", syncDependentSelects);
+    if (frequencyNoticeEl) frequencyNoticeEl.addEventListener("click", function () {
+      window.__bpShowToast?.(String(regBearEl?.value || "").trim() ? "선택한 개체의 등록된 주파수가 없습니다." : "먼저 개체번호를 입력하거나 선택해주세요.");
+    });
+    if (strengthNoticeEl) strengthNoticeEl.addEventListener("click", function () {
+      window.__bpShowToast?.("감도를 선택하려면 먼저 주파수를 선택해주세요.");
+    });
 
     if (registerHeaderEl) {
       registerHeaderEl.addEventListener("mousedown", function(e) {
