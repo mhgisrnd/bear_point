@@ -31,9 +31,9 @@ test('history with records enables the button and toggling it restores the origi
 test('period filtering can show no points without disabling the history switch',async()=>{
   const e=setup(async()=>[{id:'1',iso:'2026-11-01T00:00:00Z'}]);await e.ctx.changeEditorHistory('MH-001',true);
   e.ctx.applyEditorHistoryFilter({period:'range',start:'2026-12-01',end:'2026-12-04'},'직접 선택');
-  assert.equal(e.ctx.editorHistoryRows.length,0);assert.equal(e.ctx.editorHistoryButton.disabled,false);assert.equal(e.ctx.editorHistoryFit.disabled,true);
+  assert.equal(e.ctx.editorHistoryRows.length,0);assert.equal(e.ctx.editorHistoryButton.disabled,false);
   assert.match(e.ctx.editorHistoryNotice.textContent,/선택한 기간에 이력이 없습니다/);
-  e.ctx.applyEditorHistoryFilter({period:'all'},'');assert.equal(e.ctx.editorHistoryRows.length,1);assert.equal(e.ctx.editorHistoryFit.disabled,false);
+  e.ctx.applyEditorHistoryFilter({period:'all'},'');assert.equal(e.ctx.editorHistoryRows.length,1);
 });
 test('applying a period fits matching points and leaves the map alone for empty results',()=>{
   const callbacks={}; let fits=0;
@@ -78,6 +78,13 @@ test('history popup stays clear of the editor in landscape and portrait',()=>{
   assert.ok(parseInt(panel.style.left,10)>=editorRect.right+8);
   viewport={left:0,right:500,top:0,bottom:800,width:500,height:800};editorRect={left:0,right:500,top:500,bottom:800,width:500,height:300};
   c.positionEditorHistoryPopup([250,480]);assert.ok(parseInt(panel.style.top,10)+panel.offsetHeight<=editorRect.top-8);
+});
+test('interacting outside the history detail dismisses it without closing it for inside interactions',()=>{
+  const code=source.slice(source.indexOf('  function dismissEditorHistoryPopupOutside('),source.indexOf("  document.addEventListener('pointerdown', dismissEditorHistoryPopupOutside"));
+  const inside={},outside={},panel={hidden:false,contains:target=>target===inside};
+  const ctx={editorHistoryPanel:panel};vm.createContext(ctx);vm.runInContext(code,ctx);
+  ctx.dismissEditorHistoryPopupOutside({target:inside});assert.equal(panel.hidden,false);
+  ctx.dismissEditorHistoryPopupOutside({target:outside});assert.equal(panel.hidden,true);
 });
 test('nearby histories use numbered grouped markers and split at a smaller distance',()=>{
   const renderCode=source.slice(source.indexOf('  function renderEditorHistory()'),source.indexOf("  map.on('moveend', function () { if (editorHistoryActive"));

@@ -11,7 +11,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
   onLiveDirectionPreview, // GPS 좌표와 방향각에 따른 관측선 갱신
   onHistoryChange,
   onHistoryClose,
-  onHistoryFit,
   onMapCoordinate, // 맵 클릭으로 좌표 선택 시 호출되는 콜백
   onDefaultManualCoordinate // 등록 폼 기본 좌표를 계산하는 콜백
 }) {
@@ -63,7 +62,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var regBearEl = document.getElementById("reg-bear");
   var regFrequencyEl = document.getElementById("reg-frequency");
   var historyButtonEl = document.getElementById("btn-register-history");
-  var historyFitEl = document.getElementById("btn-register-history-fit");
   var historyOn = true;
   var historyCode = "";
   var historyTimer;
@@ -1759,7 +1757,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
   // 등록 팝업 관련 DOM 이벤트를 한 번에 바인딩한다.
   function bindEvents() {
     if (historyButtonEl) historyButtonEl.addEventListener("click", function () { historyOn = !historyOn; refreshEditorHistory(true); });
-    if (historyFitEl) historyFitEl.addEventListener("click", function () { if (typeof onHistoryFit === "function") onHistoryFit(); });
     if (btnRegisterRestore) btnRegisterRestore.addEventListener("click", function () { void restoreEditValues(); });
     if (obsRegFormEl) {
       obsRegFormEl.addEventListener("input", syncEditRestoreButton);

@@ -2370,11 +2370,11 @@
 .obs-reg-history-actions button:disabled { opacity:.5; }
 .obs-editor-history-popup { position: fixed; z-index: 23100; top: max(12px, var(--safe-top, 0px)); left: 12px; width: min(310px, calc(100vw - 24px)); max-height: min(40dvh, 320px); display: flex; flex-direction: column; border: 1px solid #cbd8e6; border-radius: 10px; background: #fff; box-shadow: 0 6px 20px #142a4030; color: #243c56; font: 12px/1.4 system-ui,sans-serif; }
 .obs-editor-history-popup[hidden] { display: none; }
-.obs-editor-history-popup__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #dfe7f0; }
+.obs-editor-history-popup__head { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #dfe7f0; }
 .obs-editor-history-popup__head button { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border:1px solid #d7e2ef; border-radius:8px; background:#f4f8fd; color:#315f99; cursor:pointer; }
 .obs-editor-history-popup__head button svg { width:18px; height:18px; }
-.obs-editor-history-popup__list { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
-.obs-editor-history-popup__item { min-width: 0; border: 1px solid #d7e2ef; border-radius: 7px; overflow: hidden; }
+.obs-editor-history-popup__list { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; gap: 6px; padding: 8px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.obs-editor-history-popup__item { flex: 0 0 auto; min-width: 0; border: 1px solid #d7e2ef; border-radius: 7px; overflow: hidden; }
 .obs-editor-history-popup__item-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 7px 8px; }
 .obs-editor-history-popup__age { margin-left: auto; color: #64768a; font-size: 11px; white-space: nowrap; }
 .obs-editor-history-popup__facts { border-top: 1px solid #dfe7f0; }

@@ -5254,7 +5254,6 @@
   editorHistoryReducedMotion?.addEventListener?.('change', () => { if (editorHistoryReducedMotion.matches) stopEditorHistoryAnimation(); else startEditorHistoryAnimation(); });
   let editorHistoryBearVisible = null;
   const editorHistoryNotice = document.getElementById('reg-history-notice');
-  const editorHistoryFit = document.getElementById('btn-register-history-fit');
   const editorHistoryButton = document.getElementById('btn-register-history');
   const editorHistoryFilterButton = document.getElementById('btn-register-history-filter');
   const editorHistoryFilterPanel = document.getElementById('reg-history-filter');
@@ -5269,6 +5268,11 @@
   const editorHistoryPanel = document.createElement('div');
   editorHistoryPanel.className = 'obs-editor-history-popup'; editorHistoryPanel.hidden = true;
   document.body.appendChild(editorHistoryPanel);
+  function dismissEditorHistoryPopupOutside(event) {
+    if (!editorHistoryPanel.hidden && !editorHistoryPanel.contains(event.target)) editorHistoryPanel.hidden = true;
+  }
+  document.addEventListener('pointerdown', dismissEditorHistoryPopupOutside, true);
+  document.addEventListener('focusin', dismissEditorHistoryPopupOutside, true);
   function positionEditorHistoryPopup(pixel) {
     const viewport = map.getViewport().getBoundingClientRect();
     const editor = document.getElementById('register-box');
@@ -5379,7 +5383,6 @@
     editorHistoryRows = window.BearEstimateHistoryModel.filter(editorHistoryAllRows, filter, window.BearObservationFilters);
     editorHistoryStyles.clear(); editorHistoryPanel.hidden = true;
     renderEditorHistory();
-    if (editorHistoryFit) editorHistoryFit.disabled = !editorHistoryRows.length;
     if (editorHistoryFilterButton) editorHistoryFilterButton.textContent = label ? '기간 · ' + label : '기간';
     const prefix = editorHistoryOffline ? '오프라인 · 기기 보관 이력 ' : '추정 위치 이력 ';
     setEditorHistoryNotice(prefix + editorHistoryRows.length + '건' + (label ? ' (전체 ' + editorHistoryAllRows.length + '건)' : '') + (editorHistoryRows.length ? ' · 실제 이동 경로와 다를 수 있습니다.' : ' · 선택한 기간에 이력이 없습니다.'));
@@ -5396,7 +5399,6 @@
     editorHistoryActive = false; editorHistorySource.clear(); editorHistoryStyles.clear(); editorHistoryPanel.hidden = true;
     if (editorHistoryBearVisible !== null) { bearMarkerLayer.setVisible(editorHistoryBearVisible); editorHistoryBearVisible = null; }
     observationMarkerLayer.changed(); updateEditingDirection();
-    if (editorHistoryFit) editorHistoryFit.disabled = true;
     if (editorHistoryFilterButton) editorHistoryFilterButton.disabled = true;
     closeEditorHistoryFilter();
     setEditorHistoryNotice('');
@@ -5675,7 +5677,6 @@
     },
     onHistoryChange: changeEditorHistory,
     onHistoryClose: closeEditorHistory,
-    onHistoryFit: fitEditorHistory,
     onObservationSaved: async function (payload) {
       if (!obsListModule || !payload || !payload.observation) return;
       // SQLite 재조회로 렌더 데이터가 교체되어도 저장 직후 하이라이트가 유지되도록 먼저 기록한다.
