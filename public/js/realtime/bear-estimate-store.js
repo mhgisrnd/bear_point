@@ -15,6 +15,14 @@
     if (/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(text)) text = text.replace(' ', 'T') + 'Z';
     return Date.parse(text);
   }
+  function registrationAgeLabel(row, now = Date.now()) {
+    if (!row || row._registrationTimeUnknown) return '';
+    const time = registrationTime(row.created_at || row.ts);
+    if (!Number.isFinite(time) || !Number.isFinite(now) || time > now) return '';
+    const day = 86400000, offset = 9 * 3600000;
+    const elapsed = Math.floor((now + offset) / day) - Math.floor((time + offset) / day);
+    return elapsed === 0 ? '오늘' : elapsed === 1 ? '어제' : elapsed + '일 전';
+  }
   function receptionStatuses(rows, now = Date.now()) {
     const latest = new Map();
     for (const row of rows || []) {
@@ -26,7 +34,7 @@
     }
     return new Map([...latest].map(([code, time]) => {
       const age = now - time;
-      return [code, !Number.isFinite(time) ? 'unknown' : age >= 365 * 86400000 ? 'long' : age >= 86400000 ? 'missing' : ''];
+      return [code, !Number.isFinite(time) ? 'unknown' : age >= 365 * 86400000 ? 'long' : age >= 86400000 ? 'missing' : 'received'];
     }));
   }
   function merge(local, remote) {
@@ -252,7 +260,7 @@
     }
     return {list,insert,markShared,removeUnshared,removeSharedCopies};
   }
-  const api = { merge, originId, createStore, createLocalStore, receptionStatuses };
+  const api = { merge, originId, createStore, createLocalStore, receptionStatuses, registrationAgeLabel };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.BearEstimateStore = api;
 })(typeof window !== "undefined" ? window : globalThis);

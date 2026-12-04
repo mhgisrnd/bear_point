@@ -37,7 +37,7 @@ test('notification target clears filters and focuses the exact record, while mis
   let focused,notice,selected;
   const context={currentBearEstimateItems:[{id:'local-a',server_id:'55',remoteOnly:false,lat:37,lng:127}],
     refreshBearEstimatePanel:async()=>{},realtimeListModule:{refresh:async()=>({ok:true})},
-    bearCodeSearchEl:{value:'other'},bearOwnerFilterEl:{value:'other'},bearTeamFilterEl:{value:'other'},bearPeriodFilterEl:{value:'day'},bearFilterPanelEl:{hidden:false},btnBearFilterEl:{setAttribute(){}},
+    bearCodeSearchEl:{value:'other'},bearOwnerFilterEl:{value:'other'},bearTeamFilterEl:{value:'other'},bearReceptionFilterEl:{value:'received'},bearPeriodFilterEl:{value:'day'},bearFilterPanelEl:{hidden:false},btnBearFilterEl:{setAttribute(){}},
     window:{BearMobileDock:{isDocked:()=>true,select:value=>selected=value},__bpShowToast:value=>notice=value},
     repaintUnifiedBearList(){},focusBearListItem(...args){focused=args;}};
   const open=vm.runInNewContext('('+body+')',context);

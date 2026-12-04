@@ -27,6 +27,7 @@
 .list-filter-selects > .obs-filter-field { margin: 0; min-width: 0; }
 .list-filter-selects > .list-filter-team { grid-template-columns: 22px minmax(0,1fr); }
 .list-filter-selects > .list-filter-period { grid-template-columns: 48px minmax(0,1fr); }
+.bear-estimate-filters .list-filter-reception { grid-column: 1 / -1; grid-template-columns: 62px minmax(0, 1fr); }
 .list-filter-dates { margin-top: 4px; }
 .list-filter-dates[hidden] { display: none !important; }
 .list-filter-range { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 4px; flex: 1; min-width: 0; width: 100%; }

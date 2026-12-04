@@ -18,7 +18,7 @@
   const btnSidebarToggle = document.getElementById("btn-sidebar-toggle");
   const bearsListEl = document.getElementById("bears-list");
   const bearListPages = window.BearProgressiveList.create({ scroller: bearsListEl, key: item => String(item.id),
-    scope: () => JSON.stringify([bearCodeSearchEl?.value || '', bearTeamFilterEl?.value || '', readBearPeriodFilter()]) });
+    scope: () => JSON.stringify([bearCodeSearchEl?.value || '', bearTeamFilterEl?.value || '', bearReceptionFilterEl?.value || '', readBearPeriodFilter()]) });
     if (bearsListEl) {
       // 빈 상태 카드의 버튼을 눌렀을 때 기존 관측점 버튼 동작을 그대로 재사용한다.
       bearsListEl.addEventListener("click", function (event) {
@@ -53,6 +53,7 @@
   const bearFilterPanelEl = document.getElementById("bear-filter-panel");
   const bearFilterCountEl = document.getElementById("bear-filter-count");
   const bearTeamFilterEl = document.getElementById("bear-filter-team");
+  const bearReceptionFilterEl = document.getElementById("bear-filter-reception");
   const bearPeriodFilterEl = document.getElementById("bear-filter-period");
   const bearDayFilterEl = document.getElementById("bear-filter-day");
   const bearMonthFilterEl = document.getElementById("bear-filter-month");
@@ -158,11 +159,14 @@
   function getFilteredBearEstimates(items = currentBearEstimateItems) {
     const query = String(bearCodeSearchEl?.value || "").trim().toLowerCase();
     const team = bearTeamFilterEl?.value || "";
+    const reception = bearReceptionFilterEl?.value || "";
+    const statuses = reception ? window.BearEstimateStore.receptionStatuses(items) : null;
     const period = window.BearObservationFilters.periodKey(readBearPeriodFilter());
     if (period === null) return [];
-    if (!query && !team && !period) return items;
+    if (!query && !team && !period && !reception) return items;
     return items.filter(item => (!query || (String(item.bear_code || item.bearCode || "").toLowerCase().includes(query) || String(item.owner || "미지정").toLowerCase().includes(query)))
       && (!team || String(item.team_id || item.team_name || "미지정") === team)
+      && (!reception || (statuses.get(String(item.bear_code || item.bearCode || '').trim().toUpperCase()) || 'unknown') === reception)
       && (!period || window.BearObservationFilters.matchesPeriod(item.created_at || item.source_created_at || item.timestamp || item.ts, readBearPeriodFilter())));
   }
 
@@ -6323,7 +6327,7 @@
       bearFilterErrorEl.hidden = !invalid;
       bearFilterErrorEl.textContent = invalid ? (period === "range" ? "시작일과 종료일을 올바른 순서로 선택해주세요." : "조회할 날짜를 선택하거나 올바른 연도를 입력해주세요.") : "";
     }
-    const count = Number(!!bearTeamFilterEl?.value) + Number(period !== "all");
+    const count = Number(!!bearTeamFilterEl?.value) + Number(!!bearReceptionFilterEl?.value) + Number(period !== "all");
     btnBearFilterEl?.classList.toggle("has-filters", count > 0);
     if (bearFilterCountEl) { bearFilterCountEl.hidden = count === 0; bearFilterCountEl.textContent = String(count); }
     if (btnBearCodeClearEl) btnBearCodeClearEl.disabled = !String(bearCodeSearchEl?.value || "").trim() && count === 0 && selectedBearEstimateIds.size === 0;
@@ -6332,7 +6336,7 @@
     bearFilterPanelEl.hidden = !bearFilterPanelEl.hidden;
     btnBearFilterEl.setAttribute("aria-expanded", String(!bearFilterPanelEl.hidden));
   });
-  for (const select of [bearTeamFilterEl, bearPeriodFilterEl]) select?.addEventListener("change", applyBearCodeSearch);
+  for (const select of [bearTeamFilterEl, bearPeriodFilterEl, bearReceptionFilterEl]) select?.addEventListener("change", applyBearCodeSearch);
   for (const input of [bearDayFilterEl, bearMonthFilterEl, bearYearFilterEl, bearStartFilterEl, bearEndFilterEl]) input?.addEventListener("input", applyBearCodeSearch);
   if (bearCodeSearchEl) bearCodeSearchEl.addEventListener("input", applyBearCodeSearch);
   if (bearCodeSearchFormEl) bearCodeSearchFormEl.addEventListener("submit", function (event) {
@@ -6344,6 +6348,7 @@
     selectedBearEstimateIds.clear();
     bearCodeSearchEl.value = "";
     if (bearTeamFilterEl) bearTeamFilterEl.value = "";
+    if (bearReceptionFilterEl) bearReceptionFilterEl.value = "";
     if (bearPeriodFilterEl) bearPeriodFilterEl.value = "all";
     const today = window.BearObservationFilters.dateKey(new Date());
     if (bearDayFilterEl) bearDayFilterEl.value = today;
@@ -7939,7 +7944,7 @@
     if (!bearsListEl) return;
     const receptionStatuses = window.BearEstimateStore.receptionStatuses(Array.isArray(items) ? items : []);
     items = getFilteredBearEstimates(Array.isArray(items) ? items : []);
-    const searching = !!String(bearCodeSearchEl?.value || "").trim() || !!bearTeamFilterEl?.value || readBearPeriodFilter().period !== "all";
+    const searching = !!String(bearCodeSearchEl?.value || "").trim() || !!bearTeamFilterEl?.value || !!bearReceptionFilterEl?.value || readBearPeriodFilter().period !== "all";
     syncSelectedBearEstimateIds(items);
     if (realtimeListModule && typeof realtimeListModule.bindEstimateItems === "function") {
       realtimeListModule.bindEstimateItems(items);
@@ -7989,15 +7994,17 @@
       const teamColor = /^#[0-9a-f]{6}$/i.test(String(it.team_color || "")) ? it.team_color : "#7e90a2";
       const isShared = !!it.shared_at;
       const receptionStatus = receptionStatuses.get(String(bearCode).trim().toUpperCase()) || (bearCode === '-' ? 'unknown' : '');
-      const receptionLabel = receptionStatus === 'long' ? '장기 미수신' : receptionStatus === 'missing' ? '미수신' : receptionStatus === 'unknown' ? '시간 미상' : '';
+      const receptionLabel = receptionStatus === 'long' ? '장기 미수신' : receptionStatus === 'missing' ? '미수신' : receptionStatus === 'received' ? '수신완료' : receptionStatus === 'unknown' ? '시간 미상' : '';
       const registrationDate = it._registrationTimeUnknown ? '-' : formatKstDateLabel(it.created_at || it.ts);
       const compactRegistrationDate = /^\d{4}-\d{2}-\d{2}$/.test(registrationDate) ? registrationDate.slice(2).replace(/-/g, '.') : registrationDate;
+      const registrationAge = window.BearEstimateStore.registrationAgeLabel(it);
+      const registrationAgeHtml = registrationAge ? ' <span class="bears-item__registration-age bears-item__registration-age--' + escapeHtml(receptionStatus) + '">· ' + escapeHtml(registrationAge) + '</span>' : '';
       el.innerHTML =
         '<div class="bears-item__select">' +
           '<input class="bears-item__checkbox" type="checkbox" aria-label="곰 추정위치 선택" ' + (isSelected ? 'checked' : '') + ' />' +
         '</div>' +
         '<div class="bears-item__main">' +
-          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (receptionLabel ? '<span class="bears-item__reception bears-item__reception--' + receptionStatus + '"><span>' + receptionLabel + '</span></span>' : '') + '<span class="bears-item__registration-date" aria-label="등록일자 ' + escapeHtml(registrationDate) + '" title="등록일자 ' + escapeHtml(registrationDate) + '">' + escapeHtml(compactRegistrationDate) + '</span></div>' +
+          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (receptionLabel ? '<span class="bears-item__reception bears-item__reception--' + receptionStatus + '"><span>' + receptionLabel + '</span></span>' : '') + '<span class="bears-item__registration-date" aria-label="등록일자 ' + escapeHtml(registrationDate) + (registrationAge ? ', ' + escapeHtml(registrationAge) : '') + '" title="등록일자 ' + escapeHtml(registrationDate) + (registrationAge ? ' · ' + escapeHtml(registrationAge) : '') + '">' + escapeHtml(compactRegistrationDate) + registrationAgeHtml + '</span></div>' +
         '</div>' +
         '<div class="bears-item__meta bears-item__meta--send">' +
           '<div class="bears-item__buttons">' +
@@ -8409,6 +8416,7 @@
         const item = currentBearEstimateItems.find(row => String(row.server_id) === serverId);
         if (bearCodeSearchEl) bearCodeSearchEl.value = '';
         if (bearTeamFilterEl) bearTeamFilterEl.value = '';
+        if (bearReceptionFilterEl) bearReceptionFilterEl.value = '';
         if (bearPeriodFilterEl) bearPeriodFilterEl.value = 'all';
         if (bearFilterPanelEl) bearFilterPanelEl.hidden = true;
         btnBearFilterEl?.setAttribute('aria-expanded', 'false');

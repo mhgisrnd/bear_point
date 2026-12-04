@@ -5,9 +5,22 @@ const vm = require('node:vm');
 const source = fs.readFileSync('public/js/client-ol.js', 'utf8');
 const transport = fs.readFileSync('public/js/realtime/realtimeList.js', 'utf8');
 function filterContext(values) {
-  return vm.createContext({ window: { BearObservationFilters: require('../public/js/obs/observation-filters.js') },
-    bearStartFilterEl:{value:''},bearEndFilterEl:{value:''},bearPeriodFilterEl: { value: 'all' }, bearDayFilterEl: { value: '' }, bearMonthFilterEl: { value: '' }, bearYearFilterEl: { value: '' }, ...values });
+  return vm.createContext({ window: { BearObservationFilters: require('../public/js/obs/observation-filters.js'), BearEstimateStore: require('../public/js/realtime/bear-estimate-store') },
+    bearReceptionFilterEl:{value:''},bearStartFilterEl:{value:''},bearEndFilterEl:{value:''},bearPeriodFilterEl: { value: 'all' }, bearDayFilterEl: { value: '' }, bearMonthFilterEl: { value: '' }, bearYearFilterEl: { value: '' }, ...values });
 }
+test('reception filtering uses the latest registration for each code before other filters',()=>{
+  const now=Date.now(),day=86400000;
+  const rows=[{id:'old',bear_code:'A',owner:'Kim',created_at:new Date(now-3*day).toISOString()},
+    {id:'recent',bear_code:'A',owner:'Lee',created_at:new Date(now-1000).toISOString()},
+    {id:'missing',bear_code:'B',owner:'Kim',created_at:new Date(now-2*day).toISOString()},
+    {id:'long',bear_code:'C',owner:'Kim',created_at:new Date(now-366*day).toISOString()}];
+  const context=filterContext({currentBearEstimateItems:rows,bearCodeSearchEl:{value:'Kim'},bearTeamFilterEl:{value:''}});
+  const start=source.indexOf('  function readBearPeriodFilter(');
+  vm.runInContext(source.slice(start,source.indexOf('  function syncBearMarkersForActiveTab(',start)),context);
+  context.bearReceptionFilterEl.value='received';assert.deepEqual([...context.getFilteredBearEstimates()].map(row=>row.id),['old']);
+  context.bearReceptionFilterEl.value='missing';assert.deepEqual([...context.getFilteredBearEstimates()].map(row=>row.id),['missing']);
+  context.bearReceptionFilterEl.value='long';assert.deepEqual([...context.getFilteredBearEstimates()].map(row=>row.id),['long']);
+});
 
 test('code search matches fragments without case sensitivity and clears without changing source records', () => {
   const rows = [{ id: 'one', bear_code: 'KF-58', owner: 'KF-99' }, { id: 'two', bearCode: 'KM-120' }, { id: 'three', bear_code: 'KF-58' }];

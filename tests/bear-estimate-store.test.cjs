@@ -5,13 +5,21 @@ const vm = require('node:vm');
 const { merge, createStore, originId, receptionStatuses } = require('../public/js/realtime/bear-estimate-store');
 const receipt = (id, origin, extra = {}) => ({ id, bear_estimate_id: origin, bear_code: 'KF-58', lat: 35.3, lng: 127.7, uploaded_at: '2026-10-29 10:00:00', ...extra });
 const draft = id => ({ id, bear_code: 'KF-58', lat: 35, lng: 127, created_at: '2026-10-28', source_observations: [{ id: 'observation-a' }] });
+test('registration age uses Korean calendar days and omits unknown or future times',()=>{
+  const age=require('../public/js/realtime/bear-estimate-store').registrationAgeLabel, now=Date.parse('2026-12-04T00:10:00+09:00');
+  assert.equal(age({created_at:'2026-12-04T00:00:00+09:00'},now),'오늘');
+  assert.equal(age({created_at:'2026-12-03T23:59:00+09:00'},now),'어제');
+  assert.equal(age({created_at:'2026-12-01T15:00:00+09:00'},now),'3일 전');
+  assert.equal(age({created_at:'2026-12-05T00:00:00+09:00'},now),'');
+  assert.equal(age({created_at:'2026-12-01T15:00:00+09:00',_registrationTimeUnknown:true},now),'');
+});
 
 test('reception status uses the latest registration for each code and exact elapsed thresholds', () => {
   const now = Date.parse('2026-12-03T00:00:00Z');
   const row = (bear_code, age) => ({ bear_code, created_at: new Date(now - age).toISOString() });
   const day = 86400000;
   const result = receptionStatuses([row('A', day - 1), row('B', day), row('C', 365 * day - 1), row('D', 365 * day), row('E', 400 * day), row('e', day - 1), { bear_code: 'F', created_at: 'invalid' }], now);
-  assert.deepEqual([...result], [['A', ''], ['B', 'missing'], ['C', 'missing'], ['D', 'long'], ['E', ''], ['F', 'unknown']]);
+  assert.deepEqual([...result], [['A', 'received'], ['B', 'missing'], ['C', 'missing'], ['D', 'long'], ['E', 'received'], ['F', 'unknown']]);
 });
 
 test('reception status uses local SQLite UTC and server KST registration times, never upload fallback', () => {
