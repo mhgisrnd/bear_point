@@ -28,3 +28,10 @@ test('zero and waiting values remain numeric when switching to manual entry',()=
   assert.equal(field.value,'방향각 대기중');
   state.isGpsActive=false;c.renderLiveFields();assert.equal(field.value,'0');assert.equal(field.readOnly,false);
 });
+test('live direction preview follows GPS coordinates and heading only while the editor is open',()=>{
+  const {c,state}=fixture(),updates=[];let open=true;
+  c.isRegisterPopupVisible=()=>open;c.onLiveDirectionPreview=value=>updates.push(value);
+  c.renderLiveFields();assert.equal(updates[0].lat,35);assert.equal(updates[0].heading,123.4);
+  state.heading=null;c.renderLiveFields();assert.equal(updates[1],null);
+  open=false;state.heading=90;c.renderLiveFields();assert.equal(updates.length,2);
+});

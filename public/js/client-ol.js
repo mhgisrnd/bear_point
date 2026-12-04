@@ -5401,9 +5401,9 @@
         manualFeature.changed();
       }
 
+      editingDirectionDraft = { lat: payload.lat, lng: payload.lng, heading: payload.heading };
+      updateEditingDirection();
       if (currentEditingObservationId) {
-        editingDirectionDraft = { lat: payload.lat, lng: payload.lng, heading: payload.heading };
-        updateEditingDirection();
         setEditOriginMarker(payload.lat, payload.lng);
         if (currentEditingObservationId && Number.isFinite(payload.heading)) {
           obsListModule?.previewAnalysisEdit?.(currentEditingObservationId, { lat: payload.lat, lng: payload.lng, heading: payload.heading });
@@ -5415,6 +5415,10 @@
         view.setCenter(centerCoord);
         scheduleObservationEditorReveal();
       }
+    },
+    onLiveDirectionPreview: function (payload) {
+      editingDirectionDraft = payload;
+      updateEditingDirection();
     },
     onObservationSaved: async function (payload) {
       if (!obsListModule || !payload || !payload.observation) return;

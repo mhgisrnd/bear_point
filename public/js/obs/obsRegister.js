@@ -8,6 +8,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
   onObservationSaved,
   onGpsToggle,   // GPS ON/OFF 토글 클릭 시 실제 GPS를 켜고 끄는 콜백
   onManualPreview, // 수동 좌표 입력 시 지도 프리뷰를 갱신하는 콜백
+  onLiveDirectionPreview, // GPS 좌표와 방향각에 따른 관측선 갱신
   onMapCoordinate, // 맵 클릭으로 좌표 선택 시 호출되는 콜백
   onDefaultManualCoordinate // 등록 폼 기본 좌표를 계산하는 콜백
 }) {
@@ -1186,6 +1187,11 @@ window.createObsRegisterModule = function createObsRegisterModule({
     var displayedManualCoordinate = isManualInputMode ? parseManualCoordInput(regCoordEl ? regCoordEl.value : "") : null;
     refreshBoundary(isManualInputMode ? (displayedManualCoordinate && displayedManualCoordinate.lat) : (hasCoord ? latValue : null),
       isManualInputMode ? (displayedManualCoordinate && displayedManualCoordinate.lng) : (hasCoord ? lngValue : null));
+
+    if (!isManualInputMode && typeof onLiveDirectionPreview === "function" && isRegisterPopupVisible()) {
+      var liveHeading = parseFiniteNumber(headingToShow);
+      onLiveDirectionPreview(hasCoord && Number.isFinite(liveHeading) ? { lat: latValue, lng: lngValue, heading: liveHeading } : null);
+    }
 
     if (regHeadingEl) {
       if (isManualInputMode) {
