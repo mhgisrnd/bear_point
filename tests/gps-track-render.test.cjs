@@ -5,17 +5,27 @@ const vm=require('node:vm');
 
 test('the existing summary shows selection guidance until a route is chosen',()=>{
   const context=vm.createContext({root:{},active:null,displayed:null,busy:false,initial:false,native:false,
-    button:{classList:{toggle(){}},setAttribute(){}},start:{},stop:{},refreshButton:{},summary:{hidden:true,dataset:{}},
+    button:{classList:{toggle(){}},setAttribute(){}},start:{},stop:{},pause:{setAttribute(){}},interruptedActions:{},resumeInterrupted:{},deleteInterrupted:{},refreshButton:{},summary:{hidden:true,dataset:{}},
     panel:{hidden:false},teamSelect:{},search:{elements:Object.fromEntries(['period','day','month','year','rangeStart','rangeEnd'].map(name=>[name,{}]))},
     paintMine(){},paintFilterState(){},place(){},elapsed:()=> '85분',km:()=> '7.98km',date:()=> '11. 12.'});
+  context.paintSummary=track=>{context.summary.textContent=track?'selected':'목록에서 기록을 선택하면 지도에 이동 경로가 표시됩니다.';};
   const code=fs.readFileSync('public/js/tracking/gps-track-ui.js','utf8');
   vm.runInContext(code.slice(code.indexOf('    function paint() {'),code.indexOf('    let pendingHistoryRow')),context);
   context.paint();assert.equal(context.summary.hidden,false);assert.equal(context.summary.dataset.state,'guide');
   assert.equal(context.summary.textContent,'목록에서 기록을 선택하면 지도에 이동 경로가 표시됩니다.');
   context.displayed={id:'one',started_at:1,status:'saved'};context.paint();
   assert.equal(context.summary.dataset.state,'selected');
-  assert.equal(context.summary.textContent,'11. 12. · 85분 · 7.98km');
+  assert.equal(context.summary.textContent,'selected');
   context.displayed=null;context.paint();assert.match(context.summary.textContent,/목록에서 기록을 선택/);
+});
+test('selected track summary separates start, end, duration and distance',()=>{
+  function element(){return {children:[],append(...nodes){this.children.push(...nodes);},appendChild(node){this.children.push(node);},replaceChildren(){this.children=[];}};}
+  const code=fs.readFileSync('public/js/tracking/gps-track-ui.js','utf8');
+  const summary=element(),context={summary,document:{createElement:element},date:value=>'date '+value,elapsed:()=> '30분',km:()=> '1.00 km'};
+  vm.createContext(context);vm.runInContext(code.slice(code.indexOf('    function paintSummary('),code.indexOf('    function place()')),context);
+  context.paintSummary({started_at:1,ended_at:2,status:'saved'});
+  assert.deepEqual(summary.children.map(field=>field.children.map(node=>node.textContent)),[['시작','date 1'],['종료','date 2'],['시간','30분'],['거리','1.00 km']]);
+  context.paintSummary({started_at:1,status:'recording'});assert.equal(summary.children[1].children[1].textContent,'기록 중');
 });
 
 test('history renders newest first across loaded pages and refresh resets previous rows',async()=>{
@@ -63,4 +73,9 @@ test('stationary records show one location marker; actual movement shows line an
   assert.equal(source.getFeatures()[0].getStyle()[1].getStroke().getColor(),'#16A34A');
   teams[0].color='#123456';context.draw(route,false);
   assert.equal(source.getFeatures()[0].getStyle()[1].getStroke().getColor(),'#123456');
+  context.draw({...route,points:[point,{lat:35.001,lng:127.001},{lat:45,lng:128,segment_start:true},{lat:45.001,lng:128.001}]},false);
+  const lines=source.getFeatures().filter(feature=>feature.getGeometry().getType()==='LineString');
+  assert.equal(lines.length,3);
+  assert.deepEqual(Array.from(lines[0].getStyle().getStroke().getLineDash()),[4,6]);
+  assert.equal(lines[1].getGeometry().getCoordinates().length,2);assert.equal(lines[2].getGeometry().getCoordinates().length,2);
 });

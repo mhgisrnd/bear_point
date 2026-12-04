@@ -100,6 +100,21 @@ public final class GpsTrackingPlugin extends Plugin {
         try { JSObject result = new JSObject(); result.put("active",store().active()); result.put("location_warning", GpsTrackService.locationWarning()); call.resolve(result); }
         catch (Exception error) { call.reject(error.getMessage()); }
     }
+    @PluginMethod public void pause(PluginCall call) {
+        main.post(() -> { try {
+            JSObject active=store().active(); if(active==null || !GpsTrackService.running()) throw new IllegalStateException("진행 중인 기록이 없습니다.");
+            call.resolve(store().pause(active.getString("id")));
+        } catch(Exception error) { call.reject(error.getMessage()); } });
+    }
+    @PluginMethod public void resume(PluginCall call) {
+        main.post(() -> { String id=call.getString("id",""); boolean launch=!GpsTrackService.running();
+            try { JSObject track=store().resume(id); if(launch)GpsTrackService.launch(getContext(),id); call.resolve(track); }
+            catch(Exception error) { if(launch)try { store().finish(id,"interrupted",error.getMessage()); } catch(Exception ignored) {} call.reject(error.getMessage()); }
+        });
+    }
+    @PluginMethod public void deleteInterrupted(PluginCall call) {
+        main.post(() -> { try {store().deleteInterrupted(call.getString("id",""));call.resolve();} catch(Exception error) {call.reject(error.getMessage());} });
+    }
     @PluginMethod public void updateInterval(PluginCall call) {
         main.post(() -> {
             try {

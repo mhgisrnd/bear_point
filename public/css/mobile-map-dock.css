@@ -6,7 +6,7 @@ body.bp-map-dock:has(#register-box:not(.hidden)) #mobile-map-dock { visibility: 
 body.bp-map-dock:has(#register-box:not(.hidden)) #analysis-dialog-overlay { visibility: hidden; pointer-events: none !important; }
 body.bp-map-dock #register-box:not(.hidden) { position: fixed; left: var(--safe-left,0px) !important; right: var(--safe-right,0px) !important; top: auto !important; bottom: var(--safe-bottom,0px) !important; width: auto !important; max-width: none !important; max-height: min(55dvh, 480px) !important; border-radius: 16px 16px 0 0; z-index: 22020; container: observation-editor / inline-size; }
 body.bp-tablet-dock #register-box:not(.hidden) { left: 8px !important; right: auto !important; top: var(--safe-top,0px) !important; bottom: var(--safe-bottom,0px) !important; width: calc(var(--bp-sidebar-w,420px) - 16px) !important; max-height: none !important; border-radius: 16px; }
-body.bp-map-dock #register-box .obs-register-header { padding: 8px 12px; cursor: default; }
+body.bp-map-dock #register-box .obs-register-header { padding: 8px 60px 8px 12px; cursor: default; }
 body.bp-map-dock #register-box #btn-register-peek { display:none; }
 body.bp-map-dock #register-box .obs-register-body { padding: 8px 12px; max-height: none !important; overflow-y: auto; }
 body.bp-map-dock #register-box .obs-reg-section:not(.obs-reg-section--detector) { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 12px; padding:10px; background:#f8fafc; border-color:#e1e9f2; }

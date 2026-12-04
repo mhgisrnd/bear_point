@@ -70,6 +70,7 @@ public final class GpsTrackService extends Service implements LocationListener {
     static String locationWarning() {
         GpsTrackService service = active;
         if (service == null) return "";
+        try { if (!GpsTrackStore.get(service).detail(service.id,false).isNull("paused_at")) return ""; } catch (Exception ignored) {}
         if (service.saveError != null) return service.saveError + " 종료·저장을 다시 눌러주세요.";
         long now = SystemClock.elapsedRealtime();
         if (now - service.lastReceivedAt > Math.max(30000, service.locationIntervalMs * 2 + 10000)) return "GPS 위치 갱신을 기다리고 있습니다.";
@@ -133,7 +134,7 @@ public final class GpsTrackService extends Service implements LocationListener {
         PendingIntent content = PendingIntent.getActivity(this, NOTICE, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, NOTICE, new Intent(this,GpsTrackService.class).setAction(STOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(saveError != null ? "저장 실패 · 종료·저장을 다시 눌러주세요" : track.getInt("point_count") == 0 || (locations != null && !locations.isProviderEnabled(LocationManager.GPS_PROVIDER)) ? "이동 기록 중 · GPS 수신 대기" : "이동 기록 중")
+            .setContentTitle(saveError != null ? "저장 실패 · 종료·저장을 다시 눌러주세요" : !track.isNull("paused_at") ? "이동 기록 일시정지" : track.getInt("point_count") == 0 || (locations != null && !locations.isProviderEnabled(LocationManager.GPS_PROVIDER)) ? "이동 기록 중 · GPS 수신 대기" : "이동 기록 중")
             .setContentText(detail).setStyle(new NotificationCompat.BigTextStyle().bigText(detail))
             .setWhen(track.getLong("started_at")).setUsesChronometer(true).setOngoing(true).setOnlyAlertOnce(true)
             .setContentIntent(content).addAction(android.R.drawable.ic_menu_save,"종료·저장",stop).build();
@@ -163,6 +164,10 @@ public final class GpsTrackService extends Service implements LocationListener {
     @Override public void onProviderDisabled(String provider) {}
     @Override public void onProviderEnabled(String provider) {}
     @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        if (id != null) finish("interrupted", "앱을 닫아 이동 기록이 중단되었습니다. 목록에서 재개할 수 있습니다.");
+        super.onTaskRemoved(rootIntent);
+    }
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (locations != null) locations.removeUpdates(this);

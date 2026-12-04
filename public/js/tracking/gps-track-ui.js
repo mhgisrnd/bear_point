@@ -27,10 +27,15 @@
         </div>
         <div class="obs-filter-field list-filter-dates" hidden><label>날짜</label><div class="obs-filter-control-row"><input type="date" name="day" aria-label="조회 날짜" hidden><input type="month" name="month" aria-label="조회 월" hidden><input type="number" name="year" min="1900" max="9999" step="1" inputmode="numeric" placeholder="연도" aria-label="조회 연도" hidden><div class="list-filter-range" data-range hidden><input type="date" name="rangeStart" aria-label="조회 시작일"><span aria-hidden="true">~</span><input type="date" name="rangeEnd" aria-label="조회 종료일"></div></div></div>
       </div></form>
-      <section class="gps-track-history" aria-label="기록 이력"><div class="gps-history-overview" aria-live="polite"><span data-history-count>0건</span></div><div class="gps-track-history-frame"><table class="gps-track-history-table" aria-label="이동 기록 이력"><colgroup><col style="width:25%"><col style="width:18%"><col style="width:22%"><col style="width:15%"><col style="width:20%"></colgroup><thead><tr><th scope="col">기록일시</th><th scope="col">담당자</th><th scope="col">팀명</th><th scope="col">시간</th><th scope="col">거리<span class="gps-history-unit">(km)</span></th></tr></thead><tbody class="gps-track-history-items"></tbody></table></div><button type="button" data-more hidden>더 보기</button></section></div>`;
+      <section class="gps-track-history" aria-label="기록 이력"><div class="gps-history-overview" aria-live="polite"><span data-history-count>0건</span></div><div class="gps-track-history-frame"><table class="gps-track-history-table" aria-label="이동 기록 이력"><colgroup><col style="width:23%"><col style="width:23%"><col style="width:14%"><col style="width:16%"><col style="width:11%"><col style="width:13%"></colgroup><thead><tr><th scope="col">시작일시</th><th scope="col">종료일시</th><th scope="col">담당자</th><th scope="col">팀명</th><th scope="col">시간</th><th scope="col">거리<span class="gps-history-unit">(km)</span></th></tr></thead><tbody class="gps-track-history-items"></tbody></table></div><button type="button" data-more hidden>더 보기</button></section></div>`;
     document.body.append(panel);
     const start=panel.querySelector('[data-start]'),stop=panel.querySelector('[data-stop]');
-    stop.textContent='기록 종료';
+    stop.textContent='■'; stop.setAttribute('aria-label','기록 종료'); stop.title='기록 종료';
+    const pause=document.createElement('button'); pause.type='button'; pause.hidden=true; pause.dataset.pause=''; stop.before(pause);
+    const interruptedActions=document.createElement('div'); interruptedActions.className='gps-track-interrupted-actions'; interruptedActions.hidden=true;
+    const resumeInterrupted=document.createElement('button'); resumeInterrupted.type='button'; resumeInterrupted.textContent='▶ 재개';
+    const deleteInterrupted=document.createElement('button'); deleteInterrupted.type='button'; deleteInterrupted.textContent='삭제';
+    interruptedActions.append(resumeInterrupted,deleteInterrupted); panel.querySelector('.gps-track-summary').after(interruptedActions);
     function createNoticeChannel() {
       let text='';
       return {
@@ -117,8 +122,17 @@
     const index=map.getLayers().getArray().indexOf(insertBefore);
     if(index>=0)map.getLayers().insertAt(index,layer);else map.addLayer(layer);
     const km=value=>(Number(value||0)/1000).toFixed(2)+' km';
-    const elapsed=track=>Math.max(0,Math.floor(((track.ended_at || Date.now())-track.started_at)/60000))+'분';
-    const date=value=>new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    const elapsed=track=>Math.max(0,Math.floor(((track.paused_at || track.ended_at || Date.now())-track.started_at-Number(track.paused_ms||0))/60000))+'분';
+    const date=value=>new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+    function paintSummary(track) {
+      if(!track){summary.textContent='목록에서 기록을 선택하면 지도에 이동 경로가 표시됩니다.';return;}
+      const fields=[['시작',date(track.started_at)],['종료',track.ended_at?date(track.ended_at):'기록 중'],['시간',elapsed(track)],['거리',km(track.distance)]];
+      summary.replaceChildren();
+      for(const [label,value] of fields){const field=document.createElement('span');field.className='gps-track-summary-field';
+        const name=document.createElement('span');name.className='gps-track-summary-label';name.textContent=label;
+        const content=document.createElement('span');content.className='gps-track-summary-value';content.textContent=value;field.append(name,content);summary.appendChild(field);}
+      if(track.status==='interrupted'||track.paused_at){const state=document.createElement('span');state.className='gps-track-summary-status';state.textContent=track.paused_at?'일시정지 중':'중단됨';summary.appendChild(state);}
+    }
     function place() {
       if(panel.hidden)return;
       const r=button.getBoundingClientRect();
@@ -131,15 +145,16 @@
       button.textContent=active?'● 기록 중 · '+elapsed(active):'이동 기록';
       button.setAttribute('aria-expanded',String(!panel.hidden));
       start.hidden=!!active;stop.hidden=!active;
+      pause.hidden=!active; pause.disabled=!native||busy; pause.textContent=active?.paused_at?'▶':'Ⅱ'; pause.title=active?.paused_at?'기록 재개':'일시정지'; pause.setAttribute('aria-label',pause.title);
+      interruptedActions.hidden=!(native && displayed?.status==='interrupted' && !displayed?.sharedOnly);
+      resumeInterrupted.disabled=busy||!!active; deleteInterrupted.disabled=busy;
       if(!native)start.title='이동 기록은 앱에서 시작할 수 있습니다.';
       start.disabled=!native||busy;stop.disabled=!native||busy;
       refreshButton.disabled=busy;summary.hidden=false;
       summary.dataset.state=active?'recording':displayed?'selected':'guide';
       teamSelect.disabled=busy;search.elements.period.disabled=busy;paintMine();paintFilterState();
       for(const name of ['day','month','year','rangeStart','rangeEnd'])search.elements[name].disabled=busy||search.elements[name].hidden;
-      if(active) summary.textContent=`${active.owner} · ${currentTeam.team_name} / ${elapsed(active)} · ${km(active.distance)}${active.point_count ? '' : ' · GPS 수신 대기'}`;
-      else if(displayed) summary.textContent=`${date(displayed.started_at)} · ${elapsed(displayed)} · ${km(displayed.distance)}${displayed.status==='interrupted'?' · 중단된 기록':''}`;
-      else summary.textContent='목록에서 기록을 선택하면 지도에 이동 경로가 표시됩니다.';
+      paintSummary(active || displayed);
       place();
     }
     let pendingHistoryRow=null;
@@ -163,8 +178,20 @@
       const team=root.BearAppSettings?.store.snapshot().items.find(item=>item.id===track.team_id);
       const teamColor=team?.color||track.team_color;
       const color=/^#[0-9a-f]{6}$/i.test(teamColor||'')?teamColor:'#2563EB';
-      if(points.length>1){
-        const line=new ol.Feature(new ol.geom.LineString(points));
+      const segments=[];
+      (track.points||[]).forEach((point,index)=>{
+        if(!segments.length || point.segment_start === true || point.segment_start === 1) segments.push([]);
+        segments[segments.length-1].push(points[index]);
+      });
+      for(let i=1;i<segments.length;i++){
+        const previous=segments[i-1].at(-1),next=segments[i][0];
+        if(!previous||!next||Math.hypot(next[0]-previous[0],next[1]-previous[1])<5)continue;
+        const gap=new ol.Feature(new ol.geom.LineString([previous,next]));
+        gap.setStyle(new ol.style.Style({stroke:new ol.style.Stroke({color:'#64748b',width:2,lineDash:[4,6]})}));source.addFeature(gap);
+      }
+      for(const segment of segments){
+        if(segment.length<2)continue;
+        const line=new ol.Feature(new ol.geom.LineString(segment));
         const styles=[new ol.style.Style({stroke:new ol.style.Stroke({color:'#ffffff',width:6})}),new ol.style.Style({stroke:new ol.style.Stroke({color,width:3})})];
         line.setStyle(styles);source.addFeature(line);
       }
@@ -184,6 +211,7 @@
     async function show(id,fit,sharedOnly=false) {
       const version=++viewVersion;
       let track=await (sharedOnly ? syncClient.sharedDetail(id) : plugin.detail({id}));
+      if (track && sharedOnly) track.sharedOnly=true;
       if(Number(track?.local_archived)===1){
         try {track=await syncClient.sharedDetail(id);}
         catch(_){throw new Error('기기 사본이 정리된 공유 완료 경로입니다. 인터넷 연결 후 다시 조회해주세요.');}
@@ -210,7 +238,7 @@
         const scrollTop=nextScope===historyScope?(frame?.scrollTop||0):0;
         history.replaceChildren();
         historyLoaded=true;count.textContent=Number(result.total||0)+'건';if(reset)paintTeams(result.teams);
-        if(reset&&!rows.length){const empty=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=5;cell.className='gps-history-empty';cell.textContent=appliedQuery.owner||appliedQuery.team_id||appliedQuery.from!=null?'검색 결과가 없습니다.':'저장된 기록이 없습니다.';empty.append(cell);history.append(empty);}
+        if(reset&&!rows.length){const empty=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=6;cell.className='gps-history-empty';cell.textContent=appliedQuery.owner||appliedQuery.team_id||appliedQuery.from!=null?'검색 결과가 없습니다.':'저장된 기록이 없습니다.';empty.append(cell);history.append(empty);}
         historyRows.forEach(track=>{
           const teamInfo=root.BearTeamDisplay?.resolve(track)||track;
           const row=document.createElement('tr');row.dataset.trackId=String(track.id);
@@ -219,14 +247,15 @@
             const td=document.createElement('td');td.className=className;
             const span=document.createElement('span');span.textContent=text;span.title=text;td.append(span);row.append(td);return td;
           }
-          const when=new Date(track.started_at),dateCell=document.createElement('td'),open=document.createElement('button');
+          const dateCell=document.createElement('td'),open=document.createElement('button');
           open.type='button';open.className='gps-history-open';open.setAttribute('aria-label',date(track.started_at)+' '+(track.owner||'미지정')+' 이동 경로 보기');
-          const day=document.createElement('span');day.textContent=when.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'2-digit',month:'2-digit',day:'2-digit'}).replace(/\.\s*/g,'.').replace(/\.$/,'');
-          const time=document.createElement('small');time.textContent=when.toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false});
+          const day=document.createElement('span');day.textContent=date(track.started_at);
           if(track.status==='recording'||track.status==='interrupted'){
-            const state=document.createElement('i');state.className='gps-history-state '+(track.status==='recording'?'is-recording':'is-interrupted');state.title=track.status==='recording'?'기록 중':'중단된 기록';state.setAttribute('aria-label',state.title);time.prepend(state);
+            const state=document.createElement('i');state.className='gps-history-state '+(track.status==='recording'?'is-recording':'is-interrupted');state.title=track.status==='recording'?'기록 중':'중단된 기록';state.setAttribute('aria-label',state.title);day.prepend(state);
           }
-          open.append(day,time);open.title=date(track.started_at);dateCell.append(open);row.append(dateCell);
+          if(track.status==='interrupted'){const badge=document.createElement('small');badge.className='gps-history-interrupted-badge';badge.textContent='중단됨';day.append(badge);}
+          open.append(day);open.title=date(track.started_at);dateCell.append(open);row.append(dateCell);
+          cell(track.ended_at?date(track.ended_at):'기록 중','gps-history-date');
           cell(track.owner||'미지정');
           const team=cell(teamInfo.team_name||'미지정','gps-history-team');
           const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');dot.style.background=/^#[0-9a-f]{6}$/i.test(teamInfo.team_color||'')?teamInfo.team_color:'#7e90a2';team.prepend(dot);
@@ -337,6 +366,22 @@
     }
     start.addEventListener('click',()=>void setRecording(true));
     stop.addEventListener('click',()=>void setRecording(false));
+    pause.addEventListener('click',()=>void action(async()=>{
+      const state=await plugin.status();active=state.active||null;if(!active)return;
+      active=active.paused_at?await plugin.resume({id:active.id}):await plugin.pause();
+      message.textContent=active.paused_at?'이동 기록을 일시정지했습니다.':'이동 기록을 재개했습니다.';paint();
+    }));
+    resumeInterrupted.addEventListener('click',()=>void action(async()=>{
+      if(!displayed||displayed.status!=='interrupted')return;
+      const state=await plugin.status();if(state.active)throw new Error('진행 중인 이동 기록을 먼저 종료해주세요.');
+      active=await plugin.resume({id:displayed.id});initial=false;await show(active.id,false);await loadHistory();
+    }));
+    deleteInterrupted.addEventListener('click',()=>void action(async()=>{
+      if(!displayed||displayed.status!=='interrupted')return;
+      const accepted=await root.__bpShowConfirmDialog({title:'중단된 기록 삭제',message:'이 이동 기록을 삭제하시겠습니까?',confirmText:'삭제',cancelText:'취소'});
+      if(accepted!==true)return;
+      await plugin.deleteInterrupted({id:displayed.id});displayed=null;source.clear();await loadHistory();
+    }));
     function close(){layer.setVisible(false);setFilterPanelOpen(false);panel.hidden=true;button.setAttribute('aria-expanded','false');if(root.BearMobileDock?.isMobile()&&root.BearMobileDock.getActive()==='tracking')root.BearMobileDock.collapse();}
     function open(){panel.hidden=false;layer.setVisible(true);displayed=null;pendingHistoryRow=null;++viewVersion;source.clear();root.BearMobileDock?.select('tracking',{activate:false});setFilterPanelOpen(false);paint();void refreshAndSync().then(()=>poll());}
     button.addEventListener('click',()=>{if(panel.hidden){open();(native?(active?stop:start):search.elements.owner).focus();}else close();});

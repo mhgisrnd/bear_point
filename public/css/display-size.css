@@ -28,6 +28,7 @@
 :root[data-display-size="large"] .bp-confirm-dialog button { min-height: 48px; font-size: var(--bp-large-text); }
 :root[data-display-size="large"] .bp-confirm-dialog .bp-confirm-close { min-width: 48px; }
 :root[data-display-size="large"] .obs-register-popup { --obs-register-input-height: 48px; }
+:root[data-display-size="large"] .obs-register-header { min-height: 64px; }
 :root[data-display-size="large"] .obs-register-restore { font-size: var(--bp-large-secondary); }
 :root[data-display-size="large"] :is(.obs-register-popup, .bear-picker, .estimate-history) :is(button, input:not([type=checkbox]):not([type=radio]), select, textarea) { min-height: var(--obs-register-input-height, 48px); }
 :root[data-display-size="large"] :is(.obs-reg-label, .obs-reg-identity-label, .obs-reg-lock-label, .obs-reg-input, .obs-reg-select, .obs-reg-identity textarea, .obs-reg-identity input, .obs-reg-identity select, .obs-reg-btn, .obs-reg-bear-find, .obs-reg-det-toggle, .bear-picker__item, .bear-picker__footer button, .estimate-history button) { font-size: var(--bp-large-text); }

@@ -48,6 +48,17 @@
 .gps-track-summary { flex:0 0 auto; margin:0 0 8px; padding:8px 10px; border:1px solid #d5e3f2; border-left:3px solid #8baacb; border-radius:8px; background:#f3f7fc; color:#456181; font-size:12px; font-weight:600; line-height:1.5; overflow-wrap:anywhere; }
 .gps-track-summary[data-state="selected"] { border-color:#bfdbfe; border-left-color:#3b82f6; background:#eff6ff; color:#1e4f9b; }
 .gps-track-summary[data-state="recording"] { border-color:#bbdfcf; border-left-color:#16a36a; background:#effaf4; color:#176344; }
+.gps-track-summary[data-state="selected"], .gps-track-summary[data-state="recording"] { display:flex; flex-wrap:wrap; align-items:center; gap:6px 0; padding:10px 12px; }
+.gps-track-summary-field { display:inline-flex; align-items:baseline; min-width:0; gap:6px; padding:0 12px; border-left:1px solid #c9d9e9; }
+.gps-track-summary-field:first-child { padding-left:0; border-left:0; }
+.gps-track-summary-label { color:#6a7e94; font-weight:500; white-space:nowrap; }
+.gps-track-summary-value { color:#284b70; overflow-wrap:anywhere; }
+.gps-track-summary-status { align-self:center; color:#a85a10; padding:0 8px; }
+.gps-track-interrupted-actions { display:flex; flex:0 0 auto; justify-content:flex-end; gap:6px; margin:-3px 0 8px; }
+.gps-track-interrupted-actions[hidden] { display:none; }
+.gps-track-interrupted-actions button { min-height:32px; padding:4px 10px; border:1px solid #cbdcf1; border-radius:7px; background:#fff; color:#2456bc; font-weight:700; }
+.gps-track-interrupted-actions button:disabled { opacity:.5; }
+.gps-history-interrupted-badge { display:inline; margin-left:3px; color:#a85a10; font-size:10px; font-weight:700; }
 :root[data-display-size="large"] .gps-track-summary { font-size:var(--bp-large-secondary); }
 .gps-track-panel [data-more] { border: 1px solid #cadaed; border-radius: 8px; padding: 7px 10px; min-height: 34px; background: #edf4ff; color: #2456bc; font: 700 12px system-ui,sans-serif; cursor: pointer; }
 .gps-track-message { color: #98602e; margin: 6px 0; overflow-wrap: anywhere; }
@@ -63,13 +74,16 @@
 .gps-track-history-table td { padding: 6px 4px; border-top: 1px solid #e2e9f1; text-align: center; background: #fff; }
 .gps-track-history-table th+th,.gps-track-history-table td+td { border-left: 1px solid #e7edf4; }
 .gps-track-history-table td > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gps-track-history-table td.gps-history-date > span { white-space: normal; overflow-wrap: anywhere; }
 .gps-track-history-table tbody tr { cursor: pointer; }
 .gps-track-history-table tbody tr:hover td { background: #f5f8fd; }
 .gps-track-history-table tbody tr.is-selected td { background:#e0f2fe; box-shadow:inset 0 1px 0 #7dd3fc,inset 0 -1px 0 #7dd3fc; }
 .gps-track-history-table tbody tr.is-selected td:first-child { box-shadow:inset 3px 0 0 #0284c7,inset 0 1px 0 #7dd3fc,inset 0 -1px 0 #7dd3fc; }
 .gps-track-history-table tbody tr.is-flashing td { animation: obsRowFlash .9s ease-out; }
-.gps-history-open { display: grid; gap: 2px; width: 100%; min-height: 32px; padding: 0; border: 0; color: #284567; background: none; font: 700 10px/1.4 system-ui,sans-serif; text-align: center; cursor: pointer; }
+.gps-history-open { display: grid; align-items: center; gap: 2px; width: 100%; min-height: 32px; padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: center; cursor: pointer; }
+.gps-history-open > span { overflow-wrap:anywhere; }
 .gps-history-open small { color: #78899a; font-size: 10px; font-weight: 400; }
+.gps-history-open .gps-history-end { white-space:nowrap; }
 .gps-track-history-table .gps-history-team { white-space: nowrap; }
 .gps-track-history-table .gps-history-team > span { display: inline-block; max-width: calc(100% - 11px); vertical-align: middle; }
 .gps-history-team > i,.gps-history-state { display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }

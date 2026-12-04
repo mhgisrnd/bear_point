@@ -17,11 +17,12 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         if (instance == null) instance = new GpsTrackStore(context.getApplicationContext());
         return instance;
     }
-    private GpsTrackStore(Context context) { super(context, "GpsTracks.db", null, 3); }
+    private GpsTrackStore(Context context) { super(context, "GpsTracks.db", null, 4); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE tracks (id TEXT PRIMARY KEY, owner TEXT NOT NULL, team_id TEXT, team_name TEXT, team_color TEXT, color TEXT NOT NULL, interval_seconds INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, status TEXT NOT NULL, distance REAL NOT NULL DEFAULT 0, point_count INTEGER NOT NULL DEFAULT 0, error TEXT)");
         db.execSQL("CREATE TABLE points (track_id TEXT NOT NULL, seq INTEGER NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, recorded_at INTEGER NOT NULL, accuracy REAL NOT NULL, PRIMARY KEY(track_id,seq))");
         db.execSQL("ALTER TABLE tracks ADD COLUMN local_archived INTEGER NOT NULL DEFAULT 0");
+        addPauseColumns(db);
         indexes(db);
     }
     private void indexes(SQLiteDatabase db) {
@@ -31,6 +32,34 @@ final class GpsTrackStore extends SQLiteOpenHelper {
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if(oldVersion<2)indexes(db);
         if(oldVersion<3)db.execSQL("ALTER TABLE tracks ADD COLUMN local_archived INTEGER NOT NULL DEFAULT 0");
+        if(oldVersion<4)addPauseColumns(db);
+    }
+    private void addPauseColumns(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE tracks ADD COLUMN paused_at INTEGER");
+        db.execSQL("ALTER TABLE tracks ADD COLUMN paused_ms INTEGER NOT NULL DEFAULT 0");
+        db.execSQL("ALTER TABLE tracks ADD COLUMN segment_next INTEGER NOT NULL DEFAULT 0");
+        db.execSQL("ALTER TABLE tracks ADD COLUMN resumed_at INTEGER");
+        db.execSQL("ALTER TABLE points ADD COLUMN segment_start INTEGER NOT NULL DEFAULT 0");
+    }
+    synchronized JSObject pause(String id) throws Exception {
+        getWritableDatabase().execSQL("UPDATE tracks SET paused_at=? WHERE id=? AND status='recording' AND paused_at IS NULL",new Object[]{System.currentTimeMillis(),id});
+        return detail(id,false);
+    }
+    synchronized JSObject resume(String id) throws Exception {
+        SQLiteDatabase db=getWritableDatabase();
+        if(active()!=null && !id.equals(active().getString("id"))) throw new IllegalStateException("다른 이동 기록이 진행 중입니다.");
+        JSObject record=detail(id,false); String status=record.getString("status");
+        if(!"interrupted".equals(status) && !("recording".equals(status) && !record.isNull("paused_at"))) throw new IllegalStateException("재개할 수 없는 기록입니다.");
+        long now=System.currentTimeMillis();
+        long pausedAt=record.isNull("paused_at") ? record.optLong("ended_at",now) : record.getLong("paused_at");
+        db.execSQL("UPDATE tracks SET status='recording', ended_at=NULL, error=NULL, paused_ms=paused_ms+?, paused_at=NULL, segment_next=1,resumed_at=? WHERE id=?",new Object[]{Math.max(0,now-pausedAt),now,id});
+        return detail(id,false);
+    }
+    synchronized void deleteInterrupted(String id) throws Exception {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try { if(!"interrupted".equals(detail(id,false).getString("status"))) throw new IllegalStateException("중단된 기록만 삭제할 수 있습니다.");
+            db.delete("points","track_id=?",new String[]{id});db.delete("tracks","id=?",new String[]{id});db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
     }
 
     /** Delete the complete device copy only after verifying a fresh full server detail. */
@@ -40,6 +69,8 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         db.beginTransaction();
         try {
             JSObject local = detail(id, true);
+            // Keep recordings with pauses until server summaries retain the elapsed recording time.
+            if (local.optLong("paused_ms",0)>0) return -1;
             String status = local.getString("status", "");
             if (!GpsArchivePolicy.eligible(status,false,local.optLong("ended_at",0),cutoff)
                 || remote.optBoolean("deleted", false)
@@ -54,6 +85,7 @@ final class GpsTrackStore extends SQLiteOpenHelper {
                 || (!previouslyVerified && localPoints.length()!=serverPoints.length())) return -1;
             for (int i = 0; i < localPoints.length(); i++) {
                 org.json.JSONObject a = localPoints.getJSONObject(i), b = serverPoints.getJSONObject(i);
+                if (a.optBoolean("segment_start",false) != b.optBoolean("segment_start",false)) return -1;
                 if (!GpsArchivePolicy.samePoint(a.getDouble("lat"),a.getDouble("lng"),a.getDouble("accuracy"),a.getLong("recorded_at"),
                     b.getDouble("lat"),b.getDouble("lng"),b.getDouble("accuracy"),b.getLong("recorded_at"))) return -1;
             }
@@ -78,6 +110,7 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         return detail(id,false);
     }
     synchronized void finish(String id, String status, String error) {
+        getWritableDatabase().execSQL("UPDATE tracks SET paused_ms=paused_ms+MAX(0,?-paused_at),paused_at=NULL WHERE id=? AND paused_at IS NOT NULL AND status='recording'",new Object[]{System.currentTimeMillis(),id});
         if ("discarded".equals(status)) {
             SQLiteDatabase db = getWritableDatabase();
             db.beginTransaction();
@@ -142,8 +175,8 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         }
         if (points) {
             JSArray coordinates = new JSArray();
-            try (Cursor cursor = getReadableDatabase().rawQuery("SELECT lat,lng,recorded_at,accuracy FROM points WHERE track_id=? ORDER BY seq", new String[]{id})) {
-                while (cursor.moveToNext()) coordinates.put(new JSObject().put("lat",cursor.getDouble(0)).put("lng",cursor.getDouble(1)).put("recorded_at",cursor.getLong(2)).put("accuracy",cursor.getDouble(3)));
+            try (Cursor cursor = getReadableDatabase().rawQuery("SELECT lat,lng,recorded_at,accuracy,segment_start FROM points WHERE track_id=? ORDER BY seq", new String[]{id})) {
+                while (cursor.moveToNext()) coordinates.put(new JSObject().put("lat",cursor.getDouble(0)).put("lng",cursor.getDouble(1)).put("recorded_at",cursor.getLong(2)).put("accuracy",cursor.getDouble(3)).put("segment_start",cursor.getInt(4)==1));
             }
             result.put("points", coordinates);
         }
@@ -154,16 +187,20 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         if (!Double.isFinite(location.getLatitude()) || !Double.isFinite(location.getLongitude()) || Math.abs(location.getLatitude()) > 90 || Math.abs(location.getLongitude()) > 180) return "coordinates";
         if (Math.abs(System.currentTimeMillis() - location.getTime()) > GpsTrackConfig.MAX_LOCATION_AGE_MS) return "stale";
         JSObject track = detail(id, false);
-        if (!"recording".equals(track.getString("status"))) return "inactive";
+        if (!"recording".equals(track.getString("status")) || !track.isNull("paused_at")) return "inactive";
+        if (track.optInt("segment_next",0)==1 && location.getTime()<track.optLong("resumed_at",0)) return "stale";
         int count = track.getInt("point_count"); double distance = 0;
         try (Cursor last = getReadableDatabase().rawQuery("SELECT lat,lng,recorded_at,accuracy FROM points WHERE track_id=? ORDER BY seq DESC LIMIT 1", new String[]{id})) {
             if (last.moveToFirst()) {
                 long delta = location.getTime() - last.getLong(2);
+                if (delta<=0) return "stale";
+                if (track.optInt("segment_next",0)==0) {
                 if (delta < track.getInt("interval_seconds") * 1000L) return "interval";
                 float[] measured = new float[1]; Location.distanceBetween(last.getDouble(0), last.getDouble(1), location.getLatitude(), location.getLongitude(), measured);
                 if (measured[0] / (delta / 1000.0) > GpsTrackConfig.MAX_SPEED_METERS_PER_SECOND) return "speed";
                 if (measured[0] < GpsTrackConfig.MIN_DISTANCE_METERS) return "stationary";
                 distance = measured[0];
+                }
             }
         }
         SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
@@ -171,8 +208,9 @@ final class GpsTrackStore extends SQLiteOpenHelper {
             ContentValues point = new ContentValues(); point.put("track_id",id); point.put("seq",count);
             point.put("lat",location.getLatitude()); point.put("lng",location.getLongitude());
             point.put("recorded_at",location.getTime()); point.put("accuracy",location.getAccuracy());
+            point.put("segment_start",track.optInt("segment_next",0));
             db.insertOrThrow("points",null,point);
-            db.execSQL("UPDATE tracks SET distance=distance+?, point_count=point_count+1 WHERE id=?", new Object[]{distance,id});
+            db.execSQL("UPDATE tracks SET distance=distance+?, point_count=point_count+1,segment_next=0 WHERE id=?", new Object[]{distance,id});
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
         return "saved";

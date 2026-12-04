@@ -62,6 +62,14 @@ test('recording records stay local and native uses the explicit movement endpoin
  const f=fixture();f.tracks[0].status='recording';assert.equal((await f.sync.sync()).uploaded,0);assert.equal(f.calls.length,0);
  assert.equal(endpoint({Capacitor:{isNativePlatform:()=>true},BEAR_RUNTIME_CONFIG:{movementApiUrl:'https://admin.test/api/realtime/movement-tracks'}}),'https://admin.test/api/realtime/movement-tracks');
 });
+test('interrupted recordings stay local and completed segments retain pause metadata',async()=>{
+ const f=fixture();f.tracks[0].status='interrupted';
+ assert.equal((await f.sync.sync()).uploaded,0);assert.equal(f.calls.length,0);
+ f.tracks[0].status='saved';f.tracks[0].paused_ms=5000;
+ f.tracks[0].points.push({lat:36,lng:128,accuracy:4,recorded_at:2,segment_start:true});
+ await f.sync.sync();const payload=JSON.parse(f.calls[0].options.body);
+ assert.equal(payload.points[0].paused_ms,5000);assert.equal(payload.points[1].segment_start,true);
+});
 test('a rejected legacy record stays local and does not block later uploads',async()=>{
  const f=fixture({count:2}), attempts=[];
  const plugin={status:async()=>({}),list:async()=>({items:f.tracks}),detail:async({id})=>f.tracks.find(track=>track.id===id)};

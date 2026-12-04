@@ -81,14 +81,14 @@
       for(;;) {
         const {items=[]}=await plugin.list({offset});
         for(const track of items) {
-          if(!['saved','interrupted'].includes(track.status)||Number(track.local_archived)===1)continue;
+          if(track.status!=='saved'||Number(track.local_archived)===1)continue;
           if(!(Number(track.point_count)>0)){skipped++;continue;}
           const id=String(track.id);
           if(isDeleted(id))continue;
           eligible++;
           if(sharedRows.has(id)||checkedLegacyReceipts.has(id)||(!hasSharedSnapshot&&acknowledged(id)))continue;
           const detail=await plugin.detail({id});
-          if(!detail || !['saved','interrupted'].includes(detail.status)) {
+          if(!detail || detail.status!=='saved') {
             rejectTrack('기기에 저장된 기록 상세를 읽을 수 없습니다.');
             continue;
           }
@@ -98,7 +98,8 @@
           }
           const payload={};
           for(const field of ['id','owner','team_id','team_name','team_color','color','interval_seconds','started_at','ended_at','status','distance','point_count','error']) payload[field]=detail[field] ?? null;
-          payload.points=(detail.points || []).map(p=>({lat:p.lat,lng:p.lng,accuracy:p.accuracy,recorded_at:p.recorded_at}));
+          payload.points=(detail.points || []).map(p=>({lat:p.lat,lng:p.lng,accuracy:p.accuracy,recorded_at:p.recorded_at,...(p.segment_start === true || p.segment_start === 1 ? {segment_start:true} : {})}));
+          if(Number(detail.paused_ms)>0)payload.points[0].paused_ms=Number(detail.paused_ms);
           payload.point_count=payload.points.length;
           const body=JSON.stringify(payload);
           if(new TextEncoder().encode(body).length>16*1024*1024) {
@@ -164,7 +165,7 @@
       return {tracks,points};
     }
     return {sync(){if(!pending)pending=run().finally(()=>{pending=null;});return pending;},acknowledged,cleanup,
-      refreshShared, list, sharedDetail:id=>readShared("/"+encodeURIComponent(id))};
+      refreshShared, list, sharedDetail:async id=>{const track=await readShared("/"+encodeURIComponent(id));if(track?.points?.length && Number(track.points[0].paused_ms)>0)track.paused_ms=Number(track.points[0].paused_ms);return track;}};
   }
   function notice(result,manual=false){
     if(result.remaining>0)return '서버 수신은 완료했지만 기기에 전송 완료 상태를 보관하지 못했습니다. 다시 전송해주세요.';
