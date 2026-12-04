@@ -53,7 +53,7 @@ public final class IcR30Plugin extends Plugin {
     private static final long METER_POLL_DELAY_MS = 50;
     private static final long LIVE_METADATA_INTERVAL_MS = 500;
     private static final long TEST_METADATA_INTERVAL_MS = 2000;
-    private static final long VOLUME_POLL_INTERVAL_MS = 1500;
+    private static final long SETTINGS_POLL_INTERVAL_MS = 1500;
     private static final int CONNECTION_VOLUME = 20;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
@@ -76,7 +76,9 @@ public final class IcR30Plugin extends Plugin {
     private JSObject measurement;
     private int volumeLevel = -1;
     private String volumeNotice = "";
-    private long lastVolumePollMs;
+    private int attenuatorLevel = -1;
+    private String attenuatorNotice = "";
+    private long lastSettingsPollMs;
     private final IcR30TestRecording test = new IcR30TestRecording();
     private final IcR30Reconnect reconnect = new IcR30Reconnect();
     private long metadataAt;
@@ -154,6 +156,7 @@ public final class IcR30Plugin extends Plugin {
         result.put("reconnecting", reconnect.active());
         result.put("measurement", measurement == null ? JSObject.NULL : measurement);
         result.put("volume", new JSObject().put("current", volumeLevel).put("default", CONNECTION_VOLUME).put("notice", volumeNotice));
+        result.put("attenuator", new JSObject().put("current", attenuatorLevel).put("notice", attenuatorNotice));
         result.put("test", testSnapshot());
         return result;
     }
@@ -523,7 +526,6 @@ public final class IcR30Plugin extends Plugin {
         measurement = reading;
         volumeLevel = initialVolume;
         volumeNotice = initialNotice;
-        lastVolumePollMs = SystemClock.elapsedRealtime();
         PluginCall call = connectingCall;
         connectingCall = null;
         IcR30Service.keepAwakeForOperation(false);
@@ -569,8 +571,8 @@ public final class IcR30Plugin extends Plugin {
         JSObject previous = measurement;
         boolean recording = test.active();
         long now = SystemClock.elapsedRealtime();
-        boolean queryVolume = !recording && now - lastVolumePollMs >= VOLUME_POLL_INTERVAL_MS;
-        if (queryVolume) lastVolumePollMs = now;
+        boolean querySettings = !recording && (lastSettingsPollMs == 0 || now - lastSettingsPollMs >= SETTINGS_POLL_INTERVAL_MS);
+        if (querySettings) lastSettingsPollMs = now;
         poll = io.schedule(() -> {
             if (token != generation) return;
             if (!pollingAllowed()) {
@@ -585,18 +587,10 @@ public final class IcR30Plugin extends Plugin {
                 test.sample(requiredLong(reading, "time"), requiredLong(reading, "elapsedMs"),
                     requiredLong(reading, "frequencyHz"), reading.getString("mode"), reading.getInteger("smeter"),
                     requiredLong(reading, "queryMs"), requiredLong(reading, "metadataAgeMs"));
-                Integer observedVolume = null;
-                boolean volumeReadFailed = false;
-                if (queryVolume && token == generation && !test.active()) {
-                    try { observedVolume = civ.volume(); }
-                    catch (IOException error) {
-                        Log.w(TAG, "Failed to refresh receiver volume", error);
-                        volumeReadFailed = true;
-                    }
-                }
-                Integer refreshedVolume = observedVolume;
-                boolean refreshFailed = volumeReadFailed;
-                main.post(() -> finishPoll(token, civ, reading, refreshedVolume, refreshFailed));
+                boolean refreshSettings = querySettings && !test.active();
+                Integer observedVolume = refreshSettings && token == generation ? pollSetting(civ::volume, "volume") : null;
+                Integer observedAtt = refreshSettings && token == generation ? pollSetting(() -> civ.attenuator() / 15, "ATT") : null;
+                main.post(() -> finishPoll(token, civ, reading, observedVolume, observedAtt));
             } catch (IOException error) {
                 try { test.error(System.currentTimeMillis(),SystemClock.elapsedRealtime(),error.getMessage()); }
                 catch(IOException logError){ Log.w(TAG,"Failed to record Bluetooth poll error",logError); }
@@ -610,17 +604,26 @@ public final class IcR30Plugin extends Plugin {
         }, delayMs, TimeUnit.MILLISECONDS);
     }
     private void finishPoll(int token, IcR30Civ civ, JSObject reading) {
-        finishPoll(token, civ, reading, null, false);
+        finishPoll(token, civ, reading, null, null);
     }
-    private void finishPoll(int token, IcR30Civ civ, JSObject reading, Integer observedVolume, boolean volumeReadFailed) {
+    private int pollSetting(SettingRead reader, String name) {
+        try { return reader.read(); }
+        catch (IOException error) {
+            Log.w(TAG, "Failed to refresh receiver " + name, error);
+            return -1;
+        }
+    }
+    private void finishPoll(int token, IcR30Civ civ, JSObject reading, Integer observedVolume, Integer observedAtt) {
         if (token != generation || settingCall != null) return;
         poll = null;
         if (!pollingAllowed()) return;
         if (observedVolume != null) {
-            volumeLevel = observedVolume;
-            volumeNotice = "";
-        } else if (volumeReadFailed) {
-            volumeNotice = "R30 볼륨을 다시 확인하지 못했어요.";
+            if (observedVolume >= 0) volumeLevel = observedVolume;
+            volumeNotice = observedVolume < 0 ? "R30 볼륨을 다시 확인하지 못했어요." : "";
+        }
+        if (observedAtt != null) {
+            attenuatorLevel = observedAtt;
+            attenuatorNotice = observedAtt < 0 ? "R30 감쇠기 설정을 읽지 못했어요." : "";
         }
         if (reading != null) {
             if (usbAudio != null && measurement != null &&
@@ -794,10 +797,17 @@ public final class IcR30Plugin extends Plugin {
     @PluginMethod public void setFrequency(PluginCall call) { set(call, true); }
     @PluginMethod public void setMode(PluginCall call) { set(call, false); }
 
-    @PluginMethod public void setVolume(PluginCall call) {
+    @PluginMethod public void setVolume(PluginCall call) { setLevel(call, false); }
+    @PluginMethod public void setAttenuator(PluginCall call) { setLevel(call, true); }
+
+    private void setLevel(PluginCall call, boolean attenuator) {
         main.post(() -> {
             Integer level = call.getInt("level");
-            if (level == null || level < 0 || level > 39) { call.reject("R30 볼륨은 0–39 범위여야 합니다."); return; }
+            int max = attenuator ? 3 : 39;
+            if (level == null || level < 0 || level > max) {
+                call.reject(attenuator ? "ATT는 0–3 범위여야 합니다." : "R30 볼륨은 0–39 범위여야 합니다.");
+                return;
+            }
             if (!"connected".equals(state) || client == null) { call.reject("IC-R30을 먼저 연결하세요."); return; }
             if (settingCall != null || test.active()) { call.reject("수신기 설정 또는 진단 기록이 진행 중입니다."); return; }
             int token = generation;
@@ -808,23 +818,28 @@ public final class IcR30Plugin extends Plugin {
             io.execute(() -> {
                 if (token != generation) return;
                 try {
-                    civ.setVolume(level);
-                    int applied = civ.volume();
-                    main.post(() -> finishVolumeChange(token, civ, call, level, applied));
+                    if (attenuator) civ.setAttenuator(level); else civ.setVolume(level);
+                    int applied = attenuator ? civ.attenuator() / 15 : civ.volume();
+                    main.post(() -> finishLevelChange(token, civ, call, level, applied, attenuator));
                 } catch (IOException error) {
-                    Log.w(TAG, "Failed to set receiver volume", error);
-                    main.post(() -> finishVolumeChange(token, civ, call, level, -1));
+                    Log.w(TAG, "Failed to set receiver " + (attenuator ? "ATT" : "volume"), error);
+                    main.post(() -> finishLevelChange(token, civ, call, level, -1, attenuator));
                 }
             });
         });
     }
 
-    private void finishVolumeChange(int token, IcR30Civ civ, PluginCall call, int requested, int applied) {
+    private void finishLevelChange(int token, IcR30Civ civ, PluginCall call, int requested, int applied, boolean attenuator) {
         if (token != generation) return;
         settingCall = null;
         IcR30Service.keepAwakeForOperation(false);
-        volumeLevel = applied;
-        volumeNotice = applied == requested ? "" : "R30 볼륨 변경을 확인하지 못했어요.";
+        if (attenuator) {
+            attenuatorLevel = applied;
+            attenuatorNotice = applied == requested ? "" : "R30 감쇠기 변경을 확인하지 못했어요.";
+        } else {
+            volumeLevel = applied;
+            volumeNotice = applied == requested ? "" : "R30 볼륨 변경을 확인하지 못했어요.";
+        }
         publish();
         call.resolve(snapshot());
         schedulePoll(token, civ);
@@ -907,7 +922,9 @@ public final class IcR30Plugin extends Plugin {
         measurement = null;
         volumeLevel = -1;
         volumeNotice = "";
-        lastVolumePollMs = 0;
+        attenuatorLevel = -1;
+        attenuatorNotice = "";
+        lastSettingsPollMs = 0;
         if (settingCall != null) { settingCall.reject(reason); settingCall = null; }
         preparingTest=false;
         IOException closeError = null;

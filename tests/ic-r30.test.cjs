@@ -200,6 +200,36 @@ test('receiver volume refreshed from the radio updates the display and the next 
   assert.equal(ui.node('volume').textContent, '13');
 });
 
+test('ATT displays receiver changes and uses confirmed readback after a tablet change', async () => {
+  const ui = setup();
+  const connected = { state: 'connected', measurement: ui.reading(145520000) };
+  const emitAtt = (current, notice = '') => ui.emit({ ...connected, attenuator: { current, notice } });
+  const requests = [];
+  ui.plugin.connect = async () => emitAtt(0);
+  ui.plugin.setAttenuator = async ({ level }) => {
+    requests.push(level);
+    return level === 1 ? emitAtt(2, 'unconfirmed') : emitAtt(level);
+  };
+  await ui.connect();
+  const control = ui.node('attenuator');
+  assert.equal(ui.node('attenuator-settings').hidden, false);
+  assert.equal(control.value, '0');
+  emitAtt(2);
+  assert.equal(control.value, '2');
+  assert.deepEqual(requests, []);
+  control.value = '1';
+  await control.events.change();
+  assert.equal(control.value, '2');
+  assert.equal(ui.node('attenuator-status').textContent, 'unconfirmed');
+  control.value = '3';
+  await control.events.change();
+  assert.equal(control.value, '3');
+  assert.equal(ui.node('attenuator-status').hidden, true);
+  assert.deepEqual(requests, [1, 3]);
+  await ui.node('disconnect').click();
+  assert.equal(ui.node('attenuator-settings').hidden, true);
+});
+
 test('Bluetooth USB audio follows attachment and closing the dialog only stops UI polling', async () => {
   const ui = setup();
   const spectrumDbfs = Array(80).fill(-100);

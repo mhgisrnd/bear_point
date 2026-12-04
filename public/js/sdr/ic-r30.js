@@ -54,8 +54,17 @@
           <details data-bt-advanced-settings class="sdr-advanced"><summary>상세 설정<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary>
           <fieldset data-bt-mode-fields class="sdr-settings">
           <div class="sdr-bt-mode"><label for="sdr-bt-mode">수신 모드</label><select id="sdr-bt-mode" data-bt-mode aria-label="IC-R30 수신 모드">${MODES.map(mode => `<option>${mode}</option>`).join("")}</select><button type="button" data-bt-apply-mode class="sdr-secondary">적용</button></div>
+          <div class="sdr-bt-mode" data-bt-attenuator-settings hidden>
+            <label for="sdr-bt-attenuator">감쇠기 (ATT)</label>
+            <select id="sdr-bt-attenuator" data-bt-attenuator aria-describedby="sdr-bt-attenuator-status">
+              <option value="0">OFF</option>
+              <option value="1">ATT1</option>
+              <option value="2">ATT2</option>
+              <option value="3">ATT3</option>
+            </select>
+          </div>
+          <p id="sdr-bt-attenuator-status" class="sdr-note" data-bt-attenuator-status role="status" hidden></p>
           </fieldset>
-          <p class="sdr-note">USB의 Gain·PPM은 RTL-SDR 전용 설정이며 감지 기준은 I/Q 분석용입니다. IC-R30의 RF GAIN·ATT는 수신기에서 조정하세요. 현재 앱에서는 해당 제어를 제공하지 않습니다.</p>
           </details>
         </div>
       </section>
@@ -324,6 +333,11 @@
       node("service-help").hidden = connected();
       node("controls").hidden = node("signal").hidden = !connected();
       node("fields").disabled = node("mode-fields").disabled = busy || !connected() || testing();
+      const attenuator = connected() && typeof plugin?.setAttenuator === "function" ? snapshot.attenuator : null;
+      node("attenuator-settings").hidden = !attenuator;
+      node("attenuator").value = attenuator?.current >= 0 ? String(attenuator.current) : "";
+      node("attenuator-status").textContent = attenuator?.notice || "";
+      node("attenuator-status").hidden = !node("attenuator-status").textContent;
       node("catalog-refresh").disabled = busy || loadingCatalog;
       node("clear").disabled = busy || !target || testing();
       node("catalog-notice").textContent = catalogNotice;
@@ -690,6 +704,13 @@
       node(button).addEventListener("click", () => run(async () => { applySnapshot(await plugin[method]()); }));
     }
     node("mode").addEventListener("change", () => { draftMode = true; });
+    node("attenuator").addEventListener("change", () => {
+      const value = node("attenuator").value;
+      if (!connected() || testing() || !["0", "1", "2", "3"].includes(value)) return;
+      return run(async () => {
+        applySnapshot(await plugin.setAttenuator({ level: Number(value) }));
+      }, true);
+    });
     async function tune(hz) {
       if (!Number.isSafeInteger(hz) || hz < 100000 || hz > 3304999000) throw new Error("주파수는 0.1–3304.999 MHz 범위여야 합니다.");
       if (!target || hz !== target.hz) root.BearSdrAnimals?.clearSelection?.('bluetooth');

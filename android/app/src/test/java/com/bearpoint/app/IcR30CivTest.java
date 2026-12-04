@@ -151,6 +151,14 @@ public class IcR30CivTest {
         Transport unknown=new Transport(bytes(0xfe,0xfe,0xe0,0x9c,0x11,0x20,0xfd),100);
         assertThrows(IOException.class,unknown.civ::attenuator);
     }
+    @Test public void attenuatorWritesUseBcdForAllFourLevels() throws Exception {
+        int[] codes = {0, 0x15, 0x30, 0x45};
+        for (int level = 0; level < codes.length; level++) {
+            Transport receiver = new Transport(bytes(0xfe, 0xfe, 0xe0, 0x9c, 0xfb, 0xfd), 100);
+            receiver.civ.setAttenuator(level);
+            assertArrayEquals(bytes(0xfe, 0xfe, 0x9c, 0xe0, 0x11, codes[level], 0xfd), receiver.sent.toByteArray());
+        }
+    }
     @Test public void timeoutDoesNotReturnOldMeasurement() {
         Transport empty = new Transport(new byte[0], 10);
         String message = assertThrows(IcR30Civ.ResponseTimeout.class, empty.civ::frequency).getMessage();

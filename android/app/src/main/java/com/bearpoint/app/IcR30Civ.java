@@ -155,6 +155,11 @@ final class IcR30Civ implements Closeable {
         if(value!=0&&value!=15&&value!=30&&value!=45)throw new IOException("알 수 없는 CI-V ATT 설정입니다.");
         return value;
     }
+    void setAttenuator(int level) throws IOException {
+        if (level < 0 || level > 3) throw new IllegalArgumentException("ATT는 0–3 범위여야 합니다.");
+        int value = level * 15;
+        exchange(new byte[]{0x11, (byte) ((value / 10 << 4) | value % 10)}, true);
+    }
     String mode() throws IOException {
         byte[] value = exchange(new byte[]{0x04}, false);
         if (value.length != 2) throw new IOException("CI-V 모드 응답 길이가 올바르지 않습니다.");
