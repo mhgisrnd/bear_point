@@ -4999,7 +4999,7 @@
       map.forEachFeatureAtPixel(event.pixel, function (feature, layer) {
         if (layer === editorHistoryLayer) historyHits.push(...(feature.get('historyRecords') || []));
       }, { hitTolerance: 8, layerFilter: layer => layer === editorHistoryLayer });
-      if (historyHits.length) { showEditorHistoryRecords([...new Map(historyHits.map(row => [row.id, row])).values()]); return; }
+      if (historyHits.length) { showEditorHistoryRecords([...new Map(historyHits.map(row => [row.id, row])).values()], event.pixel); return; }
     }
     let clickedPopupFeature = false;
 
@@ -5228,6 +5228,30 @@
   editorHistoryLayer = new ol.layer.Vector({ source: editorHistorySource, zIndex: 20 });
   map.addLayer(editorHistoryLayer);
   let editorHistoryAbort = null, editorHistoryVersion = 0, editorHistoryRows = [], editorHistoryAllRows = [], editorHistoryResolution = null;
+  let editorHistoryAnimationFrame = null, editorHistoryAnimationStart = null, editorHistoryAnimationLast = 0, editorHistoryRouteStroke = null, editorHistoryArrows = [];
+  const editorHistoryReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  function stopEditorHistoryAnimation() {
+    if (editorHistoryAnimationFrame !== null) window.cancelAnimationFrame?.(editorHistoryAnimationFrame);
+    editorHistoryAnimationFrame = null; editorHistoryAnimationStart = null; editorHistoryAnimationLast = 0;
+  }
+  function animateEditorHistory(timestamp) {
+    editorHistoryAnimationFrame = null;
+    if (!editorHistoryActive || document.hidden || editorHistoryReducedMotion?.matches || !editorHistoryRouteStroke) return;
+    if (editorHistoryAnimationStart === null) editorHistoryAnimationStart = timestamp;
+    if (timestamp - editorHistoryAnimationLast >= 32) {
+      const elapsed = timestamp - editorHistoryAnimationStart, phase = (elapsed % 2400) / 2400;
+      editorHistoryRouteStroke.setLineDashOffset(-(elapsed / 1000 * 24) % 13);
+      editorHistoryArrows.forEach(({ geometry, start, end }) => geometry.setCoordinates([start[0] + (end[0] - start[0]) * phase, start[1] + (end[1] - start[1]) * phase]));
+      editorHistorySource.changed(); editorHistoryAnimationLast = timestamp;
+    }
+    editorHistoryAnimationFrame = window.requestAnimationFrame(animateEditorHistory);
+  }
+  function startEditorHistoryAnimation() {
+    if (editorHistoryAnimationFrame !== null || !editorHistoryActive || !editorHistoryRouteStroke || document.hidden || editorHistoryReducedMotion?.matches || !window.requestAnimationFrame || !window.cancelAnimationFrame) return;
+    editorHistoryAnimationFrame = window.requestAnimationFrame(animateEditorHistory);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopEditorHistoryAnimation(); else startEditorHistoryAnimation(); });
+  editorHistoryReducedMotion?.addEventListener?.('change', () => { if (editorHistoryReducedMotion.matches) stopEditorHistoryAnimation(); else startEditorHistoryAnimation(); });
   let editorHistoryBearVisible = null;
   const editorHistoryNotice = document.getElementById('reg-history-notice');
   const editorHistoryFit = document.getElementById('btn-register-history-fit');
@@ -5245,27 +5269,84 @@
   const editorHistoryPanel = document.createElement('div');
   editorHistoryPanel.className = 'obs-editor-history-popup'; editorHistoryPanel.hidden = true;
   document.body.appendChild(editorHistoryPanel);
-  function showEditorHistoryRecords(rows) {
+  function positionEditorHistoryPopup(pixel) {
+    const viewport = map.getViewport().getBoundingClientRect();
+    const editor = document.getElementById('register-box');
+    const rect = editor && !editor.classList.contains('hidden') ? editor.getBoundingClientRect() : null;
+    const margin = 8;
+    let left = viewport.left + margin, right = viewport.right - margin, top = viewport.top + margin, bottom = viewport.bottom - margin;
+    if (rect && rect.width < viewport.width * 0.7 && rect.height > viewport.height * 0.5) left = Math.max(left, rect.right + margin);
+    else if (rect && rect.top > viewport.top) bottom = Math.min(bottom, rect.top - margin);
+    const availableWidth = Math.max(1, right - left), availableHeight = Math.max(1, bottom - top);
+    editorHistoryPanel.style.width = Math.min(310, availableWidth) + 'px';
+    editorHistoryPanel.style.maxHeight = Math.min(320, availableHeight) + 'px';
+    const width = editorHistoryPanel.offsetWidth, height = editorHistoryPanel.offsetHeight;
+    const anchorX = viewport.left + (pixel?.[0] ?? viewport.width / 2);
+    const anchorY = viewport.top + (pixel?.[1] ?? viewport.height / 2);
+    const x = Math.max(left, Math.min(right - width, anchorX - width / 2));
+    const above = anchorY - height - 12;
+    const y = Math.max(top, Math.min(bottom - height, above >= top ? above : anchorY + 12));
+    editorHistoryPanel.style.left = Math.round(x) + 'px';
+    editorHistoryPanel.style.top = Math.round(y) + 'px';
+  }
+  function showEditorHistoryRecords(rows, pixel) {
     editorHistoryPanel.replaceChildren();
     const heading = document.createElement('strong'); heading.textContent = rows.length > 1 ? '겹친 개체 이력 ' + rows.length + '건' : '개체 이력';
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = '닫기'; close.addEventListener('click', () => { editorHistoryPanel.hidden = true; });
-    const header = document.createElement('div'); header.className = 'obs-editor-history-popup__head'; header.append(heading, close); editorHistoryPanel.appendChild(header);
+    const close = document.createElement('button'); close.type = 'button'; close.setAttribute('aria-label', '개체 이력 닫기'); close.title = '닫기'; close.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'; close.addEventListener('click', () => { editorHistoryPanel.hidden = true; });
+    const header = document.createElement('div'); header.className = 'obs-editor-history-popup__head'; header.appendChild(heading);
+    if (rows.length === 1) { const label = window.BearEstimateHistoryModel.daysAgo(rows[0].time); if (label) { const age = document.createElement('span'); age.className = 'obs-editor-history-popup__age'; age.textContent = label; header.appendChild(age); } }
+    header.appendChild(close); editorHistoryPanel.appendChild(header);
     const list = document.createElement('div'); list.className = 'obs-editor-history-popup__list';
     rows.slice().reverse().forEach(row => {
       const item = document.createElement('div'); item.className = 'obs-editor-history-popup__item';
       const title = document.createElement('strong'); title.textContent = formatKstDateTimeLabel(row.iso || row.created_at);
-      const info = document.createElement('span'); info.textContent = (row.method === 'single' ? '단일 관측' : row.method === 'intersection' ? '교차 분석' : '방식 미상') + ' · ' + (row.admin_region || row.place || '위치 미지정');
-      const coordinate = document.createElement('span'); coordinate.textContent = '위도 ' + row.lat.toFixed(6) + ' · 경도 ' + row.lng.toFixed(6);
-      item.append(title, info, coordinate); list.appendChild(item);
+      const method = row.method === 'single' ? 'single' : row.method === 'intersection' ? 'intersection' : 'unknown';
+      const badge = document.createElement('span'); badge.className = 'estimate-method estimate-method--' + method; badge.textContent = method === 'single' ? '단일 관측' : method === 'intersection' ? '교차 분석' : '방식 미상';
+      const itemHead = document.createElement('div'); itemHead.className = 'obs-editor-history-popup__item-head'; itemHead.append(title, badge);
+      const ageLabel = window.BearEstimateHistoryModel.daysAgo(row.time);
+      if (rows.length > 1 && ageLabel) { const age = document.createElement('span'); age.className = 'obs-editor-history-popup__age'; age.textContent = ageLabel; itemHead.appendChild(age); }
+      const facts = document.createElement('div'); facts.className = 'obs-editor-history-popup__facts';
+      const team = window.BearTeamDisplay?.resolve(row) || row;
+      const identity = document.createElement('div'); identity.className = 'obs-editor-history-popup__identity'; facts.appendChild(identity);
+      [[ '담당자', row.owner || '미지정' ], [ '팀', team.team_name || '미지정' ], [ '위치', row.admin_region || row.place || '위치 미지정' ], [ '좌표', row.lat.toFixed(6) + ', ' + row.lng.toFixed(6) ]].forEach(([label, value]) => {
+        const field = document.createElement('div'); field.className = 'obs-editor-history-popup__field';
+        const name = document.createElement('span'); name.className = 'obs-editor-history-popup__label'; name.textContent = label;
+        const text = document.createElement('span'); text.className = 'obs-editor-history-popup__value';
+        if (label === '팀') {
+          const color = getObservationTeamColor(team) || '#7E90A2';
+          const teamBadge = document.createElement('span'); teamBadge.className = 'obs-detail-team-badge';
+          teamBadge.style.setProperty('--team-color', color); teamBadge.style.setProperty('--team-background', color + '18'); teamBadge.style.setProperty('--team-border', color + '55');
+          const dot = document.createElement('i'); dot.setAttribute('aria-hidden', 'true');
+          const teamName = document.createElement('span'); teamName.textContent = value; teamBadge.append(dot, teamName); text.appendChild(teamBadge);
+        } else text.textContent = value;
+        field.append(name, text); (label === '담당자' || label === '팀' ? identity : facts).appendChild(field);
+      });
+      item.append(itemHead, facts); list.appendChild(item);
     });
-    editorHistoryPanel.appendChild(list); editorHistoryPanel.hidden = false;
+    editorHistoryPanel.appendChild(list); editorHistoryPanel.hidden = false; positionEditorHistoryPopup(pixel);
   }
   function renderEditorHistory() {
+    stopEditorHistoryAnimation(); editorHistoryRouteStroke = null; editorHistoryArrows = [];
     editorHistorySource.clear();
     if (!editorHistoryActive || !editorHistoryRows.length) return;
     const resolution = view.getResolution() || 1;
     editorHistoryResolution = resolution;
     const coords = editorHistoryRows.map(row => mapCoordFromWgs84(row.lat, row.lng));
+    if (coords.length > 1 && coords.some(point => point[0] !== coords[0][0] || point[1] !== coords[0][1])) {
+      const route = new ol.Feature({ geometry: new ol.geom.LineString(coords) });
+      editorHistoryRouteStroke = new ol.style.Stroke({ color: '#c05c09', width: 2.5, lineDash: [7, 6] });
+      route.setStyle(new ol.style.Style({ stroke: editorHistoryRouteStroke, zIndex: 0 }));
+      editorHistorySource.addFeature(route);
+      const stride = Math.max(1, Math.ceil((coords.length - 1) / 40));
+      for (let i = 1; i < coords.length; i += stride) {
+        const start = coords[i - 1], end = coords[i], dx = end[0] - start[0], dy = end[1] - start[1];
+        if (Math.hypot(dx, dy) < 1) continue;
+        const geometry = new ol.geom.Point([(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]);
+        const arrow = new ol.Feature({ geometry });
+        arrow.setStyle(new ol.style.Style({ image: new ol.style.RegularShape({ points: 3, radius: 6, rotation: Math.PI / 2 - Math.atan2(dy, dx), rotateWithView: true, fill: new ol.style.Fill({ color: '#c05c09' }) }), zIndex: 0 }));
+        editorHistoryArrows.push({ geometry, start, end }); editorHistorySource.addFeature(arrow);
+      }
+    }
     const zoom = view.getZoom(), maxZoom = view.getMaxZoom();
     const minResolution = view.getMinResolution?.();
     const atMaxZoom = Number.isFinite(minResolution) && minResolution > 0 ? resolution <= minResolution * 1.001 : Number.isFinite(zoom) && zoom >= maxZoom - 0.001;
@@ -5278,16 +5359,20 @@
       const key = group.indices.join(',') + ':' + currentIndex + ':' + atMaxZoom;
       if (!editorHistoryStyles.has(key)) {
         const marker = multiple ? (atMaxZoom ? window.BearEstimateHistoryMarkers.badgeAll(group.indices, -1, currentIndex) : window.BearEstimateHistoryMarkers.badge(group.indices, -1, currentIndex)) : window.BearEstimateHistoryMarkers.single(group.indices[0], -1, currentIndex);
-        editorHistoryStyles.set(key, new ol.style.Style({ image: new ol.style.Icon({ src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(marker.svg), anchor: multiple ? [.5, 1] : [.5, .5] }) }));
+        editorHistoryStyles.set(key, new ol.style.Style({ image: new ol.style.Icon({ src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(marker.svg), anchor: multiple ? [.5, 1] : [.5, .5] }), zIndex: 1 }));
       }
       feature.setStyle(editorHistoryStyles.get(key)); editorHistorySource.addFeature(feature);
     });
+    startEditorHistoryAnimation();
   }
   map.on('moveend', function () { if (editorHistoryActive && view.getResolution() !== editorHistoryResolution) renderEditorHistory(); });
   function setEditorHistoryNotice(text) { if (editorHistoryNotice) { editorHistoryNotice.textContent = text; editorHistoryNotice.hidden = !text; } }
   function closeEditorHistoryFilter() {
     if (editorHistoryFilterPanel) editorHistoryFilterPanel.hidden = true;
     editorHistoryFilterButton?.setAttribute('aria-expanded', 'false');
+  }
+  function fitEditorHistory() {
+    if (editorHistoryRows.length) view.fit(editorHistorySource.getExtent(), { padding: window.BearMobileDock?.getMapPadding?.() || [70, 70, 100, 70], maxZoom: 16, duration: 300 });
   }
   function applyEditorHistoryFilter(filter, label) {
     editorHistoryFilter = filter; editorHistoryFilterLabel = label;
@@ -5303,10 +5388,10 @@
     if (!editorHistoryButton) return;
     editorHistoryButton.disabled = disabled;
     editorHistoryButton.setAttribute('aria-pressed', String(active));
-    editorHistoryButton.textContent = disabled ? '개체 이력' : active ? '개체 이력 ON' : '개체 이력 OFF';
     editorHistoryButton.title = title || '';
   }
   function closeEditorHistory() {
+    stopEditorHistoryAnimation(); editorHistoryRouteStroke = null; editorHistoryArrows = [];
     editorHistoryVersion++; editorHistoryAbort?.abort(); editorHistoryAbort = null; editorHistoryRows = []; editorHistoryAllRows = []; editorHistoryResolution = null;
     editorHistoryActive = false; editorHistorySource.clear(); editorHistoryStyles.clear(); editorHistoryPanel.hidden = true;
     if (editorHistoryBearVisible !== null) { bearMarkerLayer.setVisible(editorHistoryBearVisible); editorHistoryBearVisible = null; }
@@ -5347,7 +5432,7 @@
       if (!editorHistoryAllRows.length) {
         editorHistoryKnownCode = '';
         setEditorHistoryButton(true, false, offline ? '이력을 확인할 수 없습니다.' : '표시할 이력이 없습니다.');
-        setEditorHistoryNotice(offline ? '서버 이력을 불러오지 못했으며 기기에 저장된 이력이 없습니다.' : '해당 개체의 추정 위치 이력이 없습니다.');
+        setEditorHistoryNotice(offline ? '서버 이력을 불러오지 못했으며 기기에 저장된 이력이 없습니다.' : '');
         return;
       }
       editorHistoryKnownCode = code;
@@ -5374,7 +5459,7 @@
     if (value === 'range') filter = { period: 'range', start: editorHistoryStart.value, end: editorHistoryEnd.value };
     else if (value !== 'all') filter = window.BearEstimateHistoryModel.quickRange(value, window.BearObservationFilters.dateKey(new Date()));
     if (!filter || window.BearObservationFilters.periodKey(filter) === null) { editorHistoryError.textContent = '시작일과 종료일을 올바르게 선택해주세요.'; editorHistoryError.hidden = false; return; }
-    editorHistoryError.hidden = true; applyEditorHistoryFilter(filter, labels[value] || ''); closeEditorHistoryFilter();
+    editorHistoryError.hidden = true; applyEditorHistoryFilter(filter, labels[value] || ''); closeEditorHistoryFilter(); fitEditorHistory();
   });
   document.getElementById('reg-history-reset')?.addEventListener('click', function () {
     editorHistoryPeriod.value = 'all'; editorHistoryRange.hidden = true; editorHistoryError.hidden = true;
@@ -5590,7 +5675,7 @@
     },
     onHistoryChange: changeEditorHistory,
     onHistoryClose: closeEditorHistory,
-    onHistoryFit: function () { if (editorHistoryRows.length) view.fit(editorHistorySource.getExtent(), { padding: window.BearMobileDock?.getMapPadding?.() || [70, 70, 100, 70], maxZoom: 16, duration: 300 }); },
+    onHistoryFit: fitEditorHistory,
     onObservationSaved: async function (payload) {
       if (!obsListModule || !payload || !payload.observation) return;
       // SQLite 재조회로 렌더 데이터가 교체되어도 저장 직후 하이라이트가 유지되도록 먼저 기록한다.

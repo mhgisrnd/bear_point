@@ -20,6 +20,12 @@
     return [...items.values()].sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id,undefined,{numeric:true}));
   }
   function filter(rows,period,filters){return rows.filter(row=>filters.matchesPeriod(row.iso,period));}
+  function daysAgo(time,now=Date.now()){
+    if(!Number.isFinite(time)||!Number.isFinite(now)||time>now)return '';
+    const day=86400000, koreaOffset=9*60*60*1000;
+    const days=Math.floor((now+koreaOffset)/day)-Math.floor((time+koreaOffset)/day);
+    return days===0?'오늘':days===1?'어제':days+'일 전';
+  }
   function quickRange(period,today){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(today))return null;
     const end=new Date(today+'T00:00:00Z');
@@ -59,6 +65,6 @@
     for(const group of groups)group.indices.sort((a,b)=>a-b);
     return groups;
   }
-  const api={normalize,filter,timestamp,groupPoints,quickRange};
+  const api={normalize,filter,timestamp,groupPoints,quickRange,daysAgo};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.BearEstimateHistoryModel=api;
 })(typeof window!=='undefined'?window:globalThis);

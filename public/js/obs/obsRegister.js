@@ -72,7 +72,6 @@ window.createObsRegisterModule = function createObsRegisterModule({
     var code = String(regBearEl?.value || "").trim();
     if (code !== historyCode) { historyCode = code; historyOn = true; }
     if (historyButtonEl) historyButtonEl.setAttribute("aria-pressed", String(historyOn));
-    if (historyButtonEl) historyButtonEl.textContent = historyOn ? "개체 이력 ON" : "개체 이력 OFF";
     if (typeof onHistoryChange !== "function") return;
     if (!historyOn || !code || immediate) onHistoryChange(code, historyOn);
     else { onHistoryChange("", false); historyTimer = setTimeout(function () { onHistoryChange(code, true); }, 500); }

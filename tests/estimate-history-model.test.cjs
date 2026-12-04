@@ -2,6 +2,14 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const model=require('../public/js/realtime/estimate-history-model');
 const filters=require('../public/js/obs/observation-filters');
+test('elapsed dates use Korean calendar days and omit future dates',()=>{
+  const now=Date.parse('2026-12-04T00:10:00+09:00');
+  assert.equal(model.daysAgo(Date.parse('2026-12-04T00:00:00+09:00'),now),'오늘');
+  assert.equal(model.daysAgo(Date.parse('2026-12-03T23:59:00+09:00'),now),'어제');
+  assert.equal(model.daysAgo(Date.parse('2026-12-01T15:00:00+09:00'),now),'3일 전');
+  assert.equal(model.daysAgo(now+1,now),'');
+  assert.equal(model.daysAgo(NaN,now),'');
+});
 test('quick periods use Korean calendar dates, including month-end and leap years',()=>{
   assert.deepEqual(model.quickRange('week','2026-12-04'),{period:'range',start:'2026-11-28',end:'2026-12-04'});
   assert.deepEqual(model.quickRange('month','2024-03-31'),{period:'range',start:'2024-02-29',end:'2024-03-31'});
