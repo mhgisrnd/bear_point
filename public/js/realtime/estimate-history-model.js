@@ -20,6 +20,21 @@
     return [...items.values()].sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id,undefined,{numeric:true}));
   }
   function filter(rows,period,filters){return rows.filter(row=>filters.matchesPeriod(row.iso,period));}
+  function quickRange(period,today){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(today))return null;
+    const end=new Date(today+'T00:00:00Z');
+    if(!Number.isFinite(end.getTime())||end.toISOString().slice(0,10)!==today)return null;
+    const start=new Date(end);
+    if(period==='week')start.setUTCDate(start.getUTCDate()-6);
+    else {
+      const months=period==='month'?1:period==='three-months'?3:period==='year'?12:0;
+      if(!months)return null;
+      const day=start.getUTCDate();start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-months);
+      const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
+      start.setUTCDate(Math.min(day,last));
+    }
+    return {period:'range',start:start.toISOString().slice(0,10),end:today};
+  }
   function groupPoints(points,resolution,distance=36){
     if(distance===0){
       const groups=new Map();
@@ -44,6 +59,6 @@
     for(const group of groups)group.indices.sort((a,b)=>a-b);
     return groups;
   }
-  const api={normalize,filter,timestamp,groupPoints};
+  const api={normalize,filter,timestamp,groupPoints,quickRange};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.BearEstimateHistoryModel=api;
 })(typeof window!=='undefined'?window:globalThis);

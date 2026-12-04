@@ -13,7 +13,7 @@ function fixture() {
     latestLive:{lat:35.3,lng:127.8,heading:30,isGpsActive:false}, isHeadingLocked:false, lockedHeadingDeg:null,
     detListEl:{querySelectorAll:()=>rows.map(row=>({querySelector:s=>({value:s==='.det-name-input'?row.detectorName:row.signalStrength})}))},
     regionField:{reset(value){c.regAdminRegionEl.value=value;}}, setDetectorRows(values){rows=values.map(v=>({...v}));}, collectDetectorRows(){return rows.map(v=>({...v}));}, refreshFrequencyOptions(preserve, selected){c.regFrequencyEl.value=selected?JSON.stringify(selected):'';},
-    clearAllValidationErrors(){},clearDetectorRowErrors(){},renderLiveFields(){},emitManualPreview(options){preview={...options,lat:c.latestLive.lat,heading:c.latestLive.heading};},
+    clearAllValidationErrors(){},clearDetectorRowErrors(){},renderLiveFields(){},refreshEditorHistory(){},emitManualPreview(options){preview={...options,lat:c.latestLive.lat,heading:c.latestLive.heading};},
     statusEl:{},highlightStatusOnce(){},isRegisterPopupVisible:()=>true,
     onGpsToggle:async()=>{c.latestLive.isGpsActive=false;}
   };

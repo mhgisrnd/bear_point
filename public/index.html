@@ -106,13 +106,23 @@
       <div class="obs-register-header-actions">
         <button class="obs-panel-icon-btn" id="btn-register-peek" type="button" aria-label="최소화" title="최소화"><img src="css/svg/peek-collapse-white.svg" alt="" aria-hidden="true" /></button>
         <button class="obs-register-restore" id="btn-register-restore" type="button" hidden disabled>원래대로</button>
-        <button class="obs-register-close" id="btn-register-close" type="button" aria-label="닫기">
-          <img src="css/svg/close-white.svg" alt="" aria-hidden="true" />
-        </button>
+        <button class="obs-register-restore obs-register-history" id="btn-register-history" type="button" aria-pressed="false" disabled>개체 이력</button>
+        <button class="obs-register-restore" id="btn-register-history-filter" type="button" aria-expanded="false" aria-controls="reg-history-filter" disabled>기간</button>
       </div>
+      <button class="obs-register-close" id="btn-register-close" type="button" aria-label="닫기">
+        <img src="css/svg/close-white.svg" alt="" aria-hidden="true" />
+      </button>
     </div>
     <div class="obs-register-body">
       <form class="obs-reg-form" id="obs-reg-form" autocomplete="off" onsubmit="return false;">
+        <p class="obs-reg-history-notice" id="reg-history-notice" role="status" hidden></p>
+        <div class="obs-reg-history-filter" id="reg-history-filter" hidden>
+          <label for="reg-history-period">이력 기간</label>
+          <select id="reg-history-period"><option value="all">전체 기간</option><option value="week">최근 1주일</option><option value="month">최근 1개월</option><option value="three-months">최근 3개월</option><option value="year">최근 1년</option><option value="range">직접 선택</option></select>
+          <div class="obs-reg-history-range" id="reg-history-range" hidden><input type="date" id="reg-history-start" aria-label="이력 시작일"><span>~</span><input type="date" id="reg-history-end" aria-label="이력 종료일"></div>
+          <p class="obs-reg-history-error" id="reg-history-error" role="alert" hidden></p>
+          <div class="obs-reg-history-actions"><button type="button" id="reg-history-reset">초기화</button><button type="button" id="btn-register-history-fit" disabled>표시된 이력으로 이동</button><button type="button" id="reg-history-apply">적용</button></div>
+        </div>
         <p id="reg-sdr-source" class="obs-reg-sdr-source" role="status" hidden></p>
 
         <!-- 기본 정보 영역 -->

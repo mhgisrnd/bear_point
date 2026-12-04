@@ -27,6 +27,13 @@
     const position=marker.shown.findIndex((index,position)=>Math.hypot(x-(18+position*32),y-20)<=15);
     return position<0?null:marker.shown[position];
   }
-  const api={badge,single,hitIndex};
+  function badgeAll(indices,selected,current){
+    const columns=Math.min(indices.length,5), rows=Math.ceil(indices.length/columns);
+    const width=12+columns*32, height=8+rows*32+7;
+    const circles=indices.map((index,position)=>numberCircle(index,22+(position%columns)*32,20+Math.floor(position/columns)*32,selected,current)).join('');
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path d="M${width/2-5} ${height-8} L${width/2} ${height-1} L${width/2+5} ${height-8}" fill="#fff" stroke="#91a6bf" stroke-width="1.2"/><rect x="1" y="3" width="${width-2}" height="${height-11}" rx="16" fill="#fff" stroke="#91a6bf" stroke-width="1.2"/>${circles}</svg>`;
+    return {svg,width,height,shown:indices.slice()};
+  }
+  const api={badge,single,hitIndex,badgeAll};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.BearEstimateHistoryMarkers=api;
 })(typeof window!=='undefined'?window:globalThis);

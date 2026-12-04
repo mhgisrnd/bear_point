@@ -2,6 +2,12 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const model=require('../public/js/realtime/estimate-history-model');
 const filters=require('../public/js/obs/observation-filters');
+test('quick periods use Korean calendar dates, including month-end and leap years',()=>{
+  assert.deepEqual(model.quickRange('week','2026-12-04'),{period:'range',start:'2026-11-28',end:'2026-12-04'});
+  assert.deepEqual(model.quickRange('month','2024-03-31'),{period:'range',start:'2024-02-29',end:'2024-03-31'});
+  assert.deepEqual(model.quickRange('three-months','2026-01-05'),{period:'range',start:'2025-10-05',end:'2026-01-05'});
+  assert.deepEqual(model.quickRange('year','2025-02-28'),{period:'range',start:'2024-02-28',end:'2025-02-28'});
+});
 
 test('maximum zoom separates distinct coordinates while preserving identical records together',()=>{
   const groups=model.groupPoints([[100,200],[100,200],[100.00001,200]],1,0);

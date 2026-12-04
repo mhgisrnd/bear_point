@@ -2275,6 +2275,7 @@
 /* ===== 관측점 등록 팝업 ===== */
 .obs-register-popup {
   --obs-register-input-height: 30px;
+  container: observation-editor / inline-size;
   position: fixed;
   display: flex;
   flex-direction: column;
@@ -2312,6 +2313,9 @@
 
 .obs-register-header h2 {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
   font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -2321,6 +2325,20 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: 0 0 auto;
+}
+
+@container observation-editor (max-width: 420px) {
+  .obs-register-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .obs-register-header h2 { grid-column: 1; grid-row: 1; }
+  .obs-register-header > .obs-register-close { grid-column: 2; grid-row: 1; }
+  .obs-register-header-actions { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; }
+}
+@container observation-editor (min-width: 421px) and (max-width: 500px) {
+  :root[data-display-size="large"] .obs-register-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  :root[data-display-size="large"] .obs-register-header h2 { grid-column: 1; grid-row: 1; }
+  :root[data-display-size="large"] .obs-register-header > .obs-register-close { grid-column: 2; grid-row: 1; }
+  :root[data-display-size="large"] .obs-register-header-actions { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; }
 }
 
 .obs-register-restore {
@@ -2335,6 +2353,26 @@
 }
 .obs-register-restore:disabled { opacity: 0.45; cursor: default; }
 .obs-register-restore[hidden] { display: none; }
+.obs-register-history[aria-pressed="true"] { color: #fff; background: #225bcc; border-color: #8ab6ff; }
+.obs-reg-history-notice { margin: 0 0 5px; color: #536880; font-size: 11px; }
+.obs-reg-history-notice[hidden] { display: none; }
+.obs-reg-history-filter { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 8px; padding:8px; border:1px solid #d5e1ef; border-radius:8px; background:#f8fafc; color:#354f69; font-size:12px; }
+.obs-reg-history-filter[hidden], .obs-reg-history-range[hidden], .obs-reg-history-error[hidden] { display:none; }
+.obs-reg-history-filter select, .obs-reg-history-range input { min-width:0; min-height:32px; padding:4px 7px; border:1px solid #cad9e8; border-radius:6px; background:#fff; color:#243c56; font:inherit; }
+.obs-reg-history-filter select { flex:1 1 130px; }
+.obs-reg-history-range { display:flex; flex:1 1 100%; align-items:center; gap:5px; }
+.obs-reg-history-range input { flex:1 1 0; width:0; }
+.obs-reg-history-error { flex-basis:100%; margin:0; color:#b42318; }
+.obs-reg-history-actions { display:flex; flex:1 1 100%; justify-content:flex-end; flex-wrap:wrap; gap:5px; }
+.obs-reg-history-actions button { min-height:32px; padding:4px 9px; border:1px solid #cbdcf1; border-radius:6px; background:#fff; color:#315f99; font:700 11px system-ui,sans-serif; }
+.obs-reg-history-actions button:disabled { opacity:.5; }
+.obs-editor-history-popup { position: fixed; z-index: 23100; top: max(12px, var(--safe-top, 0px)); left: 12px; width: min(310px, calc(100vw - 24px)); max-height: min(40dvh, 320px); display: flex; flex-direction: column; border: 1px solid #cbd8e6; border-radius: 10px; background: #fff; box-shadow: 0 6px 20px #142a4030; color: #243c56; font: 12px/1.4 system-ui,sans-serif; }
+.obs-editor-history-popup[hidden] { display: none; }
+.obs-editor-history-popup__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #dfe7f0; }
+.obs-editor-history-popup__head button { padding: 5px 8px; border: 1px solid #d7e2ef; border-radius: 6px; background: #f4f8fd; color: #315f99; }
+.obs-editor-history-popup__list { overflow-y: auto; overscroll-behavior: contain; }
+.obs-editor-history-popup__item { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-bottom: 1px solid #e7edf4; }
+.obs-editor-history-popup__item span { color: #64768a; overflow-wrap: anywhere; }
 
 .obs-register-peek {
   border: 1px solid rgba(203, 213, 225, 0.55);

@@ -9,6 +9,9 @@ window.createObsRegisterModule = function createObsRegisterModule({
   onGpsToggle,   // GPS ON/OFF 토글 클릭 시 실제 GPS를 켜고 끄는 콜백
   onManualPreview, // 수동 좌표 입력 시 지도 프리뷰를 갱신하는 콜백
   onLiveDirectionPreview, // GPS 좌표와 방향각에 따른 관측선 갱신
+  onHistoryChange,
+  onHistoryClose,
+  onHistoryFit,
   onMapCoordinate, // 맵 클릭으로 좌표 선택 시 호출되는 콜백
   onDefaultManualCoordinate // 등록 폼 기본 좌표를 계산하는 콜백
 }) {
@@ -59,6 +62,21 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var regHeadingEl = document.getElementById("reg-heading");
   var regBearEl = document.getElementById("reg-bear");
   var regFrequencyEl = document.getElementById("reg-frequency");
+  var historyButtonEl = document.getElementById("btn-register-history");
+  var historyFitEl = document.getElementById("btn-register-history-fit");
+  var historyOn = true;
+  var historyCode = "";
+  var historyTimer;
+  function refreshEditorHistory(immediate) {
+    clearTimeout(historyTimer);
+    var code = String(regBearEl?.value || "").trim();
+    if (code !== historyCode) { historyCode = code; historyOn = true; }
+    if (historyButtonEl) historyButtonEl.setAttribute("aria-pressed", String(historyOn));
+    if (historyButtonEl) historyButtonEl.textContent = historyOn ? "개체 이력 ON" : "개체 이력 OFF";
+    if (typeof onHistoryChange !== "function") return;
+    if (!historyOn || !code || immediate) onHistoryChange(code, historyOn);
+    else { onHistoryChange("", false); historyTimer = setTimeout(function () { onHistoryChange(code, true); }, 500); }
+  }
   var frequencyNoticeEl = document.getElementById("reg-frequency-notice");
   var strengthNoticeEl = document.getElementById("reg-strength-notice");
   var frequencyCode = "";
@@ -1467,6 +1485,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       latestLive.heading = baseline.liveHeading;
       if (regPlaceEl) regPlaceEl.value = baseline.place;
       if (regBearEl) regBearEl.value = baseline.bear;
+      refreshEditorHistory(true);
       var originalFrequency = baseline.frequency ? JSON.parse(baseline.frequency) : null;
       refreshFrequencyOptions(false, originalFrequency);
       if (regCoordEl) regCoordEl.value = baseline.coord;
@@ -1559,6 +1578,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
     void loadBearEntityCatalog();
     if (registerBoxEl) registerBoxEl.classList.remove("hidden");
     formMode = "create";
+    historyOn = true;
+    refreshEditorHistory(true);
     editBaseline = null;
     syncEditRestoreButton();
     syncGpsToggleModeUi();
@@ -1598,6 +1619,7 @@ window.createObsRegisterModule = function createObsRegisterModule({
       open();
     }
     regBearEl.value = code;
+    refreshEditorHistory(true);
     refreshFrequencyOptions(false, { hz: hz, slot: context.frequencySlot || null });
     clearCoreFieldError(regBearEl);
     regBearEl.readOnly = false;
@@ -1663,6 +1685,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
     var currentTeam = window.BearTeamDisplay?.resolve(target) || target;
     updateTeamLabel(currentTeam.team_name || "미지정", currentTeam.team_color);
     if (regBearEl) regBearEl.value = String(target.bearCode || target.bear_code || "").trim();
+    historyOn = true;
+    refreshEditorHistory(true);
     refreshFrequencyOptions(false, target.frequency_hz == null ? null : { hz: Number(target.frequency_hz), slot: target.frequency_slot || null });
     void loadBearEntityCatalog();
 
@@ -1706,6 +1730,9 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
   // 등록 팝업을 숨기고 필요 시 폼 상태를 초기화한다.
   function hide(shouldReset) {
+    clearTimeout(historyTimer);
+    historyCode = "";
+    if (typeof onHistoryClose === "function") onHistoryClose();
     editBaseline = null;
     syncEditRestoreButton();
     clearSdrContext();
@@ -1732,6 +1759,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
 
   // 등록 팝업 관련 DOM 이벤트를 한 번에 바인딩한다.
   function bindEvents() {
+    if (historyButtonEl) historyButtonEl.addEventListener("click", function () { historyOn = !historyOn; refreshEditorHistory(true); });
+    if (historyFitEl) historyFitEl.addEventListener("click", function () { if (typeof onHistoryFit === "function") onHistoryFit(); });
     if (btnRegisterRestore) btnRegisterRestore.addEventListener("click", function () { void restoreEditValues(); });
     if (obsRegFormEl) {
       obsRegFormEl.addEventListener("input", syncEditRestoreButton);
@@ -1867,10 +1896,12 @@ window.createObsRegisterModule = function createObsRegisterModule({
     if (regBearEl) {
       regBearEl.addEventListener("input", function() {
         refreshFrequencyOptions(true);
+        refreshEditorHistory(false);
         clearCoreFieldError(regBearEl);
       });
       regBearEl.addEventListener("change", function() {
         refreshFrequencyOptions(true);
+        refreshEditorHistory(true);
         clearCoreFieldError(regBearEl);
       });
     }
