@@ -34,6 +34,7 @@
 .estimate-history-panel { display:flex; flex-direction:column; flex:0 0 auto; min-height:0; border-top:1px solid #d7e2ef; background:#fff; }
 .estimate-history-panel-head { display:flex; flex-shrink:0; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:8px 12px; border-bottom:1px solid #e0e7ef; }
 .estimate-history-panel-head [data-clear-group] { margin-left:auto; font-size:11px; padding-inline:7px; }
+.estimate-history-panel-head [data-clear-group]:not([hidden]) + [data-toggle] { margin-left:0; }
 .estimate-history-panel-head strong { font-size:13px; }
 .estimate-history button[data-toggle] { display:inline-flex; align-items:center; justify-content:center; flex:0 0 32px; width:32px; height:30px; min-height:30px; margin-left:auto; padding:0; border:1px solid #d7e2ef; border-radius:10px; background:linear-gradient(150deg,#f8fbff,#eaf1fa); color:#45678c; box-shadow:0 1px 2px #1c3b5910,inset 0 1px 0 #fff; }
 .estimate-history [data-toggle] svg { display:block; width:18px; height:18px; transition:transform .18s ease; }
@@ -54,6 +55,11 @@
 .estimate-history-list button[data-current=true] { box-shadow:inset 3px 0 #0f9f88; }
 .estimate-history-list button[data-current=true][aria-pressed=true] { background:#edf9f5; }
 .estimate-history-list small { display:block; margin-top:2px; color:#64768a; line-height:1.3; word-break:keep-all; overflow-wrap:anywhere; }
+.estimate-history-fields { display:flex; flex-wrap:wrap; align-items:stretch; margin-top:5px; border:1px solid #d8e3ef; border-radius:5px; overflow:hidden; background:#fff; }
+.estimate-history-field { display:inline-flex; align-items:stretch; min-width:0; max-width:100%; font-size:11px; line-height:1.4; }
+.estimate-history-field-label { display:flex; align-items:center; padding:3px 6px; color:#6a7d94; background:#f3f6fb; border-right:1px solid #d8e3ef; white-space:nowrap; }
+.estimate-history-field-value { padding:3px 6px; color:#35516e; overflow-wrap:anywhere; }
+.estimate-history-list .estimate-history-fields .estimate-history-coordinates { flex:1 1 100%; margin:0; padding:3px 6px; border-top:1px solid #d8e3ef; }
 .estimate-history .estimate-history-coordinates { margin:3px 0 0; color:#355c85; font-size:11px; line-height:1.5; font-variant-numeric:tabular-nums; word-break:keep-all; overflow-wrap:anywhere; }
 .estimate-history.is-expanded .estimate-history-panel { flex:1 1 0; }
 .estimate-history.is-expanded .estimate-history-map-wrap { flex:1 1 0; }

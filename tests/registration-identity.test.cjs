@@ -103,3 +103,17 @@ test('optional address lookup failure does not block offline coordinate registra
   assert.equal(await field.resolve(35,127),null);
   field.reset('Manual address');assert.equal(await field.resolve(35,127),'Manual address');
 });
+test('GPS address remains visible while a changed coordinate is being resolved',async()=>{
+  const input={value:'기존 위치',placeholder:'',addEventListener(){}};
+  let pending;
+  const window={BearAdminBoundary:{lookup:()=>new Promise(resolve=>{pending=resolve;})}};
+  const timers=[];
+  vm.runInNewContext(fs.readFileSync('public/js/db/editable-region-field.js','utf8'),{window,setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){}});
+  const field=window.createEditableRegionField(input);
+  field.update(35,127,{preserveManual:true});
+  assert.equal(input.value,'기존 위치');
+  const lookup=timers.pop()();pending({name:'새 위치'});await lookup;
+  assert.equal(input.value,'새 위치');
+  field.update(36,128);
+  assert.equal(input.value,'');
+});

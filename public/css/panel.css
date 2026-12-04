@@ -2619,10 +2619,15 @@
   min-width: 0;
   cursor: default;
 }
-.obs-reg-frequency { flex: 0 1 170px; width: 170px; min-width: 0; height: var(--obs-register-input-height, 30px); }
+.obs-reg-select-wrap { position: relative; display: block; flex: 1 1 0; min-width: 0; }
+.obs-reg-select-wrap > select { width: 100%; }
+.obs-reg-select-notice { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.obs-reg-select-notice[hidden] { display: none; }
+.obs-reg-frequency-wrap { flex: 0 1 170px; width: 170px; }
+.obs-reg-frequency { min-width: 0; height: var(--obs-register-input-height, 30px); }
 @container observation-editor (max-width: 420px) {
   .obs-reg-bear-control { flex-wrap: wrap; }
-  .obs-reg-frequency { flex: 1 0 100%; width: 100%; }
+  .obs-reg-frequency-wrap { flex: 1 0 100%; width: 100%; }
 }
 
 .obs-reg-bear-find {
@@ -3217,6 +3222,7 @@
 .bears-item__reception--missing { color: #c2410c; background: #fff7ed; border-color: #fed7aa; }
 .bears-item__reception--long { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
 .bears-item__reception--unknown { color: #64748b; background: #f8fafc; border-color: #e2e8f0; }
+.bears-item--unified :is(.estimate-method, .bears-item__reception, .bears-item__shared-badge) > span { transform: translateY(1px); }
 .bears-item__share-field { flex: 0 0 auto; margin-left: auto; padding: 2px 6px; }
 .bears-item--unified .bears-item__meta--send { grid-column: 3; grid-row: 1; min-width: 0; align-self: start; gap: 3px; border: 0; padding: 0; }
 .bears-item--unified .bears-item__buttons { gap: 10px; padding: 0; border: 0; background: none; border-radius: 0; }

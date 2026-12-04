@@ -29,9 +29,9 @@ async function setup(loadItems,baseLayers=[],onExport){
   let instance,unregistered=0,back;
   class MapMock{
     constructor(options){this.options=options;this.handlers={};instance=this;}
-    getView(){return {fit(){},animate:options=>{this.lastMove=options;this.sizeAtMove=this.sizeUpdates;},getZoom:()=>10,getResolution:()=>this.resolution||.0001};}updateSize(){this.sizeUpdates=(this.sizeUpdates||0)+1;}setTarget(value){this.target=value;}dispose(){this.disposed=true;}
+    getView(){return {fit(){},animate:options=>{this.lastMove=options;this.sizeAtMove=this.sizeUpdates;},getZoom:()=>this.zoom??10,getMaxZoom:()=>18,getResolution:()=>this.resolution||.0001};}updateSize(){this.sizeUpdates=(this.sizeUpdates||0)+1;}setTarget(value){this.target=value;}dispose(){this.disposed=true;}
     on(type,fn){this.handlers[type]=fn;}
-    forEachFeatureAtPixel(_pixel,callback){return callback(this.hitFeature);}
+    forEachFeatureAtPixel(_pixel,callback){for(const feature of this.hitFeatures||[this.hitFeature]){if(feature)callback(feature);}}
     getPixelFromCoordinate(){return [100,100];}
   }
   class Layer{constructor(options){this.source=options.source;}setSource(value){this.source=value;}getSource(){return this.source;}}
@@ -144,6 +144,23 @@ test('overlapping latest and older points show a count and expose every record i
   assert.equal(e.dialog.querySelectorAll('[data-record]').length,3);
   map.resolution=1;map.handlers.moveend();
   assert.equal(source.getFeatures().filter(feature=>feature.get('recordIds')).length,1);
+  e.api.close();
+});
+
+test('maximum zoom separates nearby coordinates and opens a list when their markers overlap',async()=>{
+  const old=row('old',9),same={...row('same',10),lng:old.lng},near={...row('near',11),lng:old.lng+0.000001};
+  const e=await setup(async()=>({items:[old,same,near]}));await e.api.open(near);
+  const map=e.map(),source=map.options.layers.at(-1).source;
+  map.zoom=18;map.resolution=0.00001;map.handlers.movestart();map.handlers.moveend();
+  const markers=source.getFeatures().filter(feature=>feature.get('recordIds'));
+  assert.equal(markers.length,2);
+  assert.deepEqual(markers.map(feature=>feature.get('recordIds').length).sort(),[1,2]);
+  map.hitFeatures=markers;map.handlers.singleclick({pixel:[100,100]});
+  assert.equal(e.dialog.querySelectorAll('[data-record]').length,3);
+  assert.match(e.dialog.querySelector('[data-count]').textContent,/겹친 이력 3건/);
+  const before=source.getFeatures().filter(feature=>feature.get('recordIds'));
+  map.handlers.movestart();map.handlers.moveend();
+  assert.equal(source.getFeatures().filter(feature=>feature.get('recordIds'))[0],before[0]);
   e.api.close();
 });
 

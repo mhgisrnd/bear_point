@@ -5666,7 +5666,7 @@
   function buildEstimationMethodHtml(item) {
     const label = getEstimationMethodLabel(item);
     const method = label === "단일 관측" ? "single" : label === "교차 분석" ? "intersection" : "unknown";
-    return '<span class="estimate-method estimate-method--' + method + '">' + label + '</span>';
+    return '<span class="estimate-method estimate-method--' + method + '"><span>' + label + '</span></span>';
   }
 
   function normalizeAnalysisOptions(value) {
@@ -7736,7 +7736,7 @@
           '<input class="bears-item__checkbox" type="checkbox" aria-label="곰 추정위치 선택" ' + (isSelected ? 'checked' : '') + ' />' +
         '</div>' +
         '<div class="bears-item__main">' +
-          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (receptionLabel ? '<span class="bears-item__reception bears-item__reception--' + receptionStatus + '">' + receptionLabel + '</span>' : '') + '<span class="bears-item__registration-date" aria-label="등록일자 ' + escapeHtml(registrationDate) + '" title="등록일자 ' + escapeHtml(registrationDate) + '">' + escapeHtml(compactRegistrationDate) + '</span></div>' +
+          '<div class="bears-item__code"><b>' + escapeHtml(bearCode) + '</b>' + buildEstimationMethodHtml(it) + (receptionLabel ? '<span class="bears-item__reception bears-item__reception--' + receptionStatus + '"><span>' + receptionLabel + '</span></span>' : '') + '<span class="bears-item__registration-date" aria-label="등록일자 ' + escapeHtml(registrationDate) + '" title="등록일자 ' + escapeHtml(registrationDate) + '">' + escapeHtml(compactRegistrationDate) + '</span></div>' +
         '</div>' +
         '<div class="bears-item__meta bears-item__meta--send">' +
           '<div class="bears-item__buttons">' +
@@ -7750,7 +7750,7 @@
         '<div class="bears-item__detail-frame"><div class="bears-item__detail-summary">' +
           '<div class="bears-item__detail-field bears-item__detail-field--registrar"><span class="bears-item__detail-label">등록자</span><div class="bears-item__registrar"><span class="bears-item__detail-value" title="' + escapeHtml(ownerName) + '">' + escapeHtml(ownerName) + '</span><span class="bears-item__team" style="--team-color:' + teamColor + '" title="' + escapeHtml(teamName) + '" aria-label="소속 팀 ' + escapeHtml(teamName) + '"><i aria-hidden="true"></i><span>' + escapeHtml(teamName) + '</span></span></div></div>' +
           '<div class="bears-item__detail-location bears-item__detail-field"><span class="bears-item__detail-label">위치</span><span class="bears-item__detail-value" title="' + escapeHtml(regionName) + '">' + escapeHtml(regionName) + '</span></div>' +
-          (isShared ? '<div class="bears-item__detail-field bears-item__share-field"><span class="bears-item__shared-badge" role="status">공유완료</span></div>' : '') +
+          (isShared ? '<div class="bears-item__detail-field bears-item__share-field"><span class="bears-item__shared-badge" role="status"><span>공유완료</span></span></div>' : '') +
         '</div></div>';
 
       el.addEventListener("click", function () {

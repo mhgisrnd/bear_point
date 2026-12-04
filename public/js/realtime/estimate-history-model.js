@@ -21,6 +21,11 @@
   }
   function filter(rows,period,filters){return rows.filter(row=>filters.matchesPeriod(row.iso,period));}
   function groupPoints(points,resolution,distance=36){
+    if(distance===0){
+      const groups=new Map();
+      points.forEach((point,index)=>{const key=point[0]+','+point[1];if(!groups.has(key))groups.set(key,{coordinate:point,indices:[]});groups.get(key).indices.push(index);});
+      return [...groups.values()];
+    }
     const size=Math.max(Number(resolution)||1,Number.EPSILON)*distance;
     const groups=[],buckets=new Map();
     for(let index=points.length-1;index>=0;index--){

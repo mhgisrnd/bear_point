@@ -3,6 +3,11 @@ const assert=require('node:assert/strict');
 const model=require('../public/js/realtime/estimate-history-model');
 const filters=require('../public/js/obs/observation-filters');
 
+test('maximum zoom separates distinct coordinates while preserving identical records together',()=>{
+  const groups=model.groupPoints([[100,200],[100,200],[100.00001,200]],1,0);
+  assert.deepEqual(groups.map(group=>group.indices),[[0,1],[2]]);
+});
+
 test('history keeps inactive records, excludes deletions and invalid geometry, and orders by recorded time',()=>{
   const row={id:'current',lat:35,lng:127,created_at:'2026-11-11 00:10:00',estimation_method:'intersection'};
   const items=model.normalize([row,{...row,id:'past',active:false,created_at:'2026-11-10 23:00:00'},

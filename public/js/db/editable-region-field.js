@@ -33,7 +33,11 @@
       if (dirty && options.preserveManual) return;
       dirty = false;
       const request = revision;
-      if (input) { input.value = ""; input.placeholder = "행정구역 조회 중 · 직접 입력 가능"; }
+      if (input) {
+        // Keep the last address visible while GPS measurements fluctuate.
+        if (!options.preserveManual) input.value = "";
+        input.placeholder = "행정구역 조회 중 · 직접 입력 가능";
+      }
       timer = setTimeout(async function () {
         try {
           const region = await lookup(lat, lng);
