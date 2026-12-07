@@ -625,6 +625,25 @@ test('Bluetooth range badge works without selecting an animal and allows registr
   assert.equal(ui.node('frequency-animal').hidden, true);
   assert.equal(ui.node('register').disabled, true);
 });
+test('registration automatically links a uniquely matching animal without a prior selection', async () => {
+  const ui = setup(); await ui.connect();
+  ui.emit({ state: 'connected', measurement: ui.reading(148241000), error: '' });
+  await ui.node('register').click();
+  assert.equal(ui.registration().bearCode, 'KF-110');
+  assert.equal(ui.registration().frequencySlot, 'A');
+  assert.equal(ui.registration().frequencyHz, 148241000);
+});
+test('registration does not choose an animal when multiple codes match', async () => {
+  const ui = setup(true, { load: async () => ({ notice: '', items: [
+    { code: 'KF-110', frequencies: [{ slot: 'A', hz: 148241500 }] },
+    { code: 'KF-111', frequencies: [{ slot: 'B', hz: 148241300 }] }
+  ] }) });
+  await ui.connect();
+  ui.emit({ state: 'connected', measurement: ui.reading(148241000), error: '' });
+  await ui.node('register').click();
+  assert.equal(ui.registration().bearCode, '');
+  assert.equal(ui.registration().frequencySlot, null);
+});
 test('Bluetooth small digit adjustment preserves selection, uncommitted input blocks registration and cancel restores it', async () => {
   const ui = setup(); await ui.connect();
   await ui.node('animals').children[0].children[1].children[0].click();

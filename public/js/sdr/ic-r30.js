@@ -729,7 +729,12 @@
       applySnapshot(await plugin.getStatus());
       if (!validReading() || draftFrequency || draftMode || testing() || frequencyControls.editing()) throw new Error("수신기의 적용 주파수와 현재 수신을 확인하세요.");
       if (typeof root.BearSdrRegistration?.open !== "function") throw new Error("관측점 등록 화면을 준비하지 못했습니다.");
-      const context = { bearCode: target?.code || "", frequencyHz: snapshot.measurement.frequencyHz, frequencySlot: target?.slot || null, receiver: "IC-R30", mode: snapshot.measurement.mode, useLiveDirection: !!options.useLiveDirection, liveHeading: root.BearReceiverCompass?.heading() ?? null };
+      const receivedHz = snapshot.measurement.frequencyHz;
+      const matching = animals.flatMap(item => item.frequencies.filter(f => root.BearSdrFrequency.matchesAnimalFrequency(f.hz, receivedHz)).map(f => ({ code: item.code, slot: f.slot })));
+      const matchingCodes = [...new Set(matching.map(item => item.code))];
+      const automaticCode = matchingCodes.length === 1 ? matchingCodes[0] : '';
+      const automaticSlots = [...new Set(matching.filter(item => item.code === automaticCode).map(item => item.slot).filter(Boolean))];
+      const context = { bearCode: target?.code || automaticCode, frequencyHz: receivedHz, frequencySlot: target?.slot || (automaticSlots.length === 1 ? automaticSlots[0] : null), receiver: "IC-R30", mode: snapshot.measurement.mode, useLiveDirection: !!options.useLiveDirection, liveHeading: root.BearReceiverCompass?.heading() ?? null };
       const back = () => { options.updateViewport?.(); if (!dialog.open) dialog.showModal(); render(); syncAudio(); };
       dialog.close();
       try {
