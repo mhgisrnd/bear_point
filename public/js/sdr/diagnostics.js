@@ -6,7 +6,7 @@
   dialog.className = "sdr-dialog";
   dialog.setAttribute("aria-labelledby", "sdr-title");
   dialog.innerHTML = `
-    <div class="sdr-header"><div class="sdr-title-group"><h2 id="sdr-title">수신기</h2></div><button type="button" data-back hidden aria-label="탐색 재개">‹ 탐색</button><button type="button" data-header-disconnect hidden>연결 해제</button><button type="button" data-close aria-label="수신기 닫기">×</button></div>
+    <div class="sdr-header"><div class="sdr-title-group"><h2 id="sdr-title">수신기</h2></div><button type="button" data-design-preview hidden>화면 미리보기</button><button type="button" data-back hidden aria-label="탐색 재개">‹ 탐색</button><button type="button" data-header-disconnect hidden>연결 해제</button><button type="button" data-close aria-label="수신기 닫기">×</button></div>
     <nav class="sdr-workflow" aria-label="수신 단계">
       <button type="button" data-sdr-stage="connection"><span>1</span>연결</button>
       <button type="button" data-sdr-stage="setup"><span>2</span>개체·주파수</button>
@@ -14,6 +14,7 @@
       <button type="button" data-sdr-stage="direction" hidden><span>4</span>방향 탐색</button>
       <button type="button" data-sdr-stage="diagnostics">수신 진단</button>
     </nav>
+    <p data-design-preview-notice class="sdr-design-preview-notice" role="status" hidden>PC 화면 미리보기 · 실제 수신기가 연결된 상태가 아니며 표시 값은 예시입니다. 장비 제어 및 관측점 등록은 실행되지 않습니다.</p>
     <div class="sdr-body">
     <div data-receiver-selector class="sdr-operation" role="group" aria-label="수신기 연결 방식"></div>
     <section class="sdr-section sdr-direction" data-direction-panel hidden>
@@ -158,6 +159,13 @@
   const refreshButton = dialog.querySelector("[data-refresh]");
   const disconnectButton = dialog.querySelector("[data-disconnect]");
   const headerDisconnect = dialog.querySelector("[data-header-disconnect]");
+  const previewButton = dialog.querySelector("[data-design-preview]");
+  const previewNotice = dialog.querySelector("[data-design-preview-notice]");
+  const previewAllowed = window.Capacitor?.getPlatform?.() !== "android" &&
+    ["localhost", "127.0.0.1", "[::1]", "::1"].includes(window.location?.hostname);
+  let designPreview = false;
+  previewButton.hidden = !previewAllowed;
+  previewButton.setAttribute('aria-pressed', 'false');
   const startButton = dialog.querySelector("[data-start]");
   const stopButton = dialog.querySelector("[data-stop]");
   const settings = dialog.querySelector("[data-settings]");
@@ -237,18 +245,30 @@
   }
   function renderWorkflow() {
     const transport = workflowTransport(), usingBluetooth = transport === "bluetooth";
-    const connected = usingBluetooth ? bluetooth.status().state === "connected" : current?.state === "connected";
-    headerDisconnect.hidden = !connected;
+    const connected = designPreview || (usingBluetooth ? bluetooth.status().state === "connected" : current?.state === "connected");
+    headerDisconnect.hidden = designPreview || !connected;
     headerDisconnect.disabled = usingBluetooth ? bluetooth.disconnecting() : disconnectingUsb;
     const live = !usingBluetooth && ["starting", "receiving", "scanning", "stopping"].includes(current?.receptionState);
-    const canSetup = connected && (usingBluetooth || !settingsSection.hidden);
-    const canMonitor = connected && (usingBluetooth ? bluetooth.canMonitor() : !resultSection.hidden);
+    const canSetup = designPreview || (connected && (usingBluetooth || !settingsSection.hidden));
+    const canMonitor = designPreview || (connected && (usingBluetooth ? bluetooth.canMonitor() : !resultSection.hidden));
     const canFindDirection = !!direction && connected;
     if (!connected) workflowStages[transport] = null;
     else if (!workflowStages[transport]) workflowStages[transport] = live ? "monitor" : "setup";
     else if (workflowStages[transport] === "monitor" && !canMonitor && !usingBluetooth) workflowStages[transport] = "setup";
     const stage = showingDiagnostics ? "diagnostics" : workflowStages[transport] || "connection";
     const viewTransport = bluetooth?.showDiagnostics?.(showingDiagnostics) || transport;
+    if (designPreview) {
+      if (usingBluetooth) bluetooth?.renderDesignPreview?.();
+      else {
+        settingsSection.hidden = resultSection.hidden = footer.hidden = false;
+        settings.disabled = false;
+        settingsSection.querySelectorAll('button').forEach(button => { button.disabled = false; });
+        dialog.querySelector('[data-frequency-readout]').textContent = '수신 주파수 148.241 MHz · 예시';
+        dialog.querySelector('[data-strength-value]').textContent = '예시';
+        dialog.querySelector('[data-receiver-context]').textContent = '화면 미리보기 · 실제 수신 아님';
+        registerObservationButton.hidden = false;
+      }
+    }
     if (!showingDiagnostics || viewTransport === "bluetooth") usbLogs.resetPreview();
     if (!showingDiagnostics || viewTransport === "usb") bluetooth?.resetAudioPreview?.();
     if (dialog.dataset.receiverStage !== stage) dialog.querySelector(".sdr-body").scrollTop = 0;
@@ -265,6 +285,32 @@
     }
   }
   for (const item of workflowButtons) item.button.addEventListener("click", () => goToStage(item.stage));
+  previewButton.addEventListener('click', () => {
+    if (!previewAllowed) return;
+    designPreview = !designPreview;
+    previewButton.textContent = designPreview ? '미리보기 종료' : '화면 미리보기';
+    previewButton.setAttribute('aria-pressed', String(designPreview));
+    previewNotice.hidden = !designPreview;
+    dialog.dataset.designPreview = String(designPreview);
+    showingDiagnostics = false;
+    workflowStages.usb = workflowStages.bluetooth = designPreview ? 'setup' : null;
+    if (!designPreview) {
+      bluetooth?.resetDesignPreview?.();
+      resetDisconnectedUi();
+    }
+    renderWorkflow();
+  });
+  // 미리보기의 예시 화면에서 수신, 파일 삭제, 등록 등 실제 동작을 실행하지 않는다.
+  dialog.addEventListener('click', event => {
+    if (!designPreview || !event.target.closest?.('.sdr-workspace button, .sdr-footer button, .sdr-receiver-footer button')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  for (const type of ['input', 'change', 'keydown', 'keyup', 'submit']) dialog.addEventListener(type, event => {
+    if (!designPreview || !event.target.closest?.('.sdr-workspace, .sdr-footer, .sdr-receiver-footer')) return;
+    if (type === 'submit') event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
   let listener = null;
   let listenerPromise = null;
   let sequence = 0;
@@ -708,6 +754,7 @@
     candidateSelected = false;
     setTask("fixed", false);
     settingsSection.hidden = resultSection.hidden = footer.hidden = true;
+    settings.disabled = true;
   }
 
   function render(snapshot) {
@@ -1100,6 +1147,7 @@
     status.hidden = false;
     refreshButton.hidden = false;
     disconnectButton.hidden = true;
+    if (designPreview) { renderWorkflow(); return; }
     try {
       if (!plugin) plugin = getAndroidPlugin();
       if (!plugin) {
@@ -1274,6 +1322,7 @@
     section.scrollIntoView?.({ block: "start", behavior });
   }
   bluetooth = window.BearIcR30?.mount(dialog, {
+    designPreview: () => designPreview,
     usbLocked: () => busy || (plugin && !current) || ["connected", "permissionPending"].includes(current?.state),
     favorites: {
       has: code => favoriteCodes.has(favoriteCode(code)),

@@ -11,6 +11,7 @@ class Element {
   getBoundingClientRect() { return { left: 0, top: 0, width: this.clientWidth || 320, height: 240 }; }
   setAttribute() {}
   querySelector(key) { return this.nodes[key] ||= new Element(); }
+  querySelectorAll() { return []; }
   addEventListener(name, callback) { this.events[name] = callback; }
   append(...elements) { this.children.push(...elements); }
   appendChild(element) { this.append(element); }
@@ -74,6 +75,30 @@ test('USB reception moves to the monitor stage without repeatedly scrolling',asy
   assert.equal(ui.dialog.dataset.receiverStage,'setup');
   await ui.dialog.querySelector('[data-sdr-stage="monitor"]').click();
   assert.equal(ui.dialog.dataset.receiverStage,'monitor');
+});
+
+test('local web design preview exposes USB stages without connecting hardware',async()=>{
+  const ui=setup(false,'injected',false,null,null,null,null,'localhost');
+  const preview=ui.dialog.querySelector('[data-design-preview]');
+  assert.equal(preview.hidden,false);
+  await ui.trigger.click();
+  assert.equal(ui.dialog.querySelector('[data-sdr-stage="setup"]').disabled,true);
+  await preview.click();
+  assert.equal(ui.dialog.dataset.designPreview,'true');
+  assert.equal(ui.dialog.querySelector('[data-design-preview-notice]').hidden,false);
+  assert.equal(ui.dialog.dataset.receiverStage,'setup');
+  assert.equal(ui.dialog.querySelector('[data-sdr-stage="monitor"]').disabled,false);
+  await ui.dialog.querySelector('[data-sdr-stage="monitor"]').click();
+  assert.equal(ui.dialog.dataset.receiverStage,'monitor');
+  assert.equal(ui.counts().openCount,0);
+  await preview.click();
+  assert.equal(ui.dialog.dataset.receiverStage,'connection');
+  assert.equal(ui.dialog.querySelector('[data-sdr-stage="monitor"]').disabled,true);
+});
+
+test('design preview is unavailable on remote web and Android',()=>{
+  assert.equal(setup(false,'injected',false,null,null,null,null,'example.com').dialog.querySelector('[data-design-preview]').hidden,true);
+  assert.equal(setup(true,'injected',false,null,null,null,null,'localhost').dialog.querySelector('[data-design-preview]').hidden,true);
 });
 
 test('direction stage combines live USB and Bluetooth pulse values with the active receiver', async () => {
@@ -619,7 +644,7 @@ test('USB tolerance does not allow registration against old samples from a diffe
   assert.equal(ui.dialog.querySelector('[data-register-observation]').disabled,true);
 });
 
-function setup(android = true, bridgeMode = 'injected', listenerAsync = false, catalog = null, storage = null, receiverMount = null, directionMount = null) {
+function setup(android = true, bridgeMode = 'injected', listenerAsync = false, catalog = null, storage = null, receiverMount = null, directionMount = null, hostname = '') {
   const trigger = new Element(), body = new Element();
   const device = { deviceId: '/usb/1', name: 'RTL2832U', vendorId: 3034, productId: 10290, candidate: true, hasPermission: false, connected: false };
   const state = { hostSupported: true, state: 'idle', devices: [device] };
@@ -675,7 +700,7 @@ function setup(android = true, bridgeMode = 'injected', listenerAsync = false, c
   if (android && bridgeMode === 'injected') capacitor.Plugins = { RtlSdr: plugin };
   if (android && bridgeMode === 'registered') capacitor.registerPlugin = () => plugin;
   if (android && bridgeMode === 'throws') capacitor.registerPlugin = () => { throw new Error('bridge init failure'); };
-  const appWindow = { Capacitor: capacitor };
+  const appWindow = { Capacitor: capacitor, location: { hostname } };
   if (receiverMount) appWindow.BearIcR30 = { mount: receiverMount };
   if (directionMount) appWindow.BearDirectionScan = { mount: directionMount };
   if (storage) appWindow.localStorage = storage;

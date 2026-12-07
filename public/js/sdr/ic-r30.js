@@ -652,7 +652,7 @@
       selected = bluetooth;
       updateUsb();
       options.onChange();
-      if (bluetooth) refreshBluetoothView();
+      if (bluetooth && !options.designPreview?.()) refreshBluetoothView();
     }
     function refreshBluetoothView(loadReceiverControls = true) {
       void run(async () => {
@@ -753,8 +753,25 @@
       disconnect,
       disconnecting: () => disconnecting,
       status: () => snapshot,
+      renderDesignPreview() {
+        node('error').textContent = '';
+        node('controls').hidden = node('signal').hidden = false;
+        node('fields').disabled = node('mode-fields').disabled = false;
+        node('frequency').value = '148.24100';
+        frequencyControls.render();
+        panel.querySelectorAll('[data-bt-controls] button').forEach(button => { button.disabled = false; });
+        node('readout').textContent = '148.241 MHz · CW · 예시';
+        node('strength').textContent = '예시';
+        node('volume-settings').hidden = false;
+        node('volume').textContent = '17';
+        node('audio-status').textContent = '실제 오디오 입력 없음 · 화면 미리보기';
+        footer.hidden = false;
+        node('target').textContent = '화면 미리보기 · 실제 수신 아님';
+        node('register').disabled = false;
+      },
+      resetDesignPreview() { render(); },
       onOpen() {
-        if (selected) refreshBluetoothView();
+        if (selected && !options.designPreview?.()) refreshBluetoothView();
       },
       async exit() {
         if (plugin) applySnapshot(await plugin.disconnect());

@@ -819,3 +819,5 @@
   pointer-events: none;
   white-space: nowrap;
 }
+.sdr-design-preview-notice { margin:0; padding:8px 16px; background:#fff5db; color:#704900; font-size:12px; line-height:1.45; }
+.sdr-design-preview-notice[hidden] { display:none; }
