@@ -96,6 +96,19 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
 .app-settings-field { display: grid; gap: 7px; font-weight: 700; }
 .app-settings-field input { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #ccd9e5; border-radius: 10px; color: #1d3447; background: #fafcff; font: 15px system-ui,sans-serif; }
 .app-settings-field select { width: 100%; height: 42px; padding: 0 10px; border: 1px solid #ccd9e5; border-radius: 10px; background: #fafcff; color: #1d3447; font: inherit; }
+.app-settings-search-group { display:grid; gap:10px; min-width:0; margin:0 0 14px; padding:12px 14px 14px; border:1px solid #dce6eb; border-radius:12px; background:#f8fafc; }
+.app-settings-search-group .app-settings-help { margin:0 0 4px; }
+.app-settings-search-group legend { padding:0 6px; color:#1d3447; font-weight:700; }
+.app-settings-search-group [hidden] { display:none !important; }
+.app-settings-search-mine { display:flex; align-items:center; gap:8px; font-weight:600; }
+.app-settings-search-mine input { width:20px; height:20px; }
+.app-settings-search-enable { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:40px; font-weight:700; }
+.app-settings-search-enable input { appearance:none; position:relative; flex:none; width:44px; height:26px; margin:0; border:0; border-radius:20px; background:#94a3b8; cursor:pointer; }
+.app-settings-search-enable input::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .15s; }
+.app-settings-search-enable input:checked { background:#16a765; }
+.app-settings-search-enable input:checked::after { transform:translateX(18px); }
+.app-settings-search-enable input:focus-visible { outline:3px solid #86b6fb; outline-offset:3px; }
+.app-settings-search-range { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 140px),1fr)); gap:10px; }
 .app-settings-field input[type=color] { width: 72px; height: 38px; padding: 4px; }
 .app-settings-display-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
 .app-settings-display-options legend { margin-bottom: 8px; padding: 0; font-weight: 700; }

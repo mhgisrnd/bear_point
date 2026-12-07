@@ -27,7 +27,7 @@
         </div>
         <div class="obs-filter-field list-filter-dates" hidden><label>날짜</label><div class="obs-filter-control-row"><input type="date" name="day" aria-label="조회 날짜" hidden><input type="month" name="month" aria-label="조회 월" hidden><input type="number" name="year" min="1900" max="9999" step="1" inputmode="numeric" placeholder="연도" aria-label="조회 연도" hidden><div class="list-filter-range" data-range hidden><input type="date" name="rangeStart" aria-label="조회 시작일"><span aria-hidden="true">~</span><input type="date" name="rangeEnd" aria-label="조회 종료일"></div></div></div>
       </div></form>
-      <section class="gps-track-history" aria-label="기록 이력"><div class="gps-history-overview" aria-live="polite"><span data-history-count>0건</span></div><div class="gps-track-history-frame"><table class="gps-track-history-table" aria-label="이동 기록 이력"><colgroup><col style="width:23%"><col style="width:23%"><col style="width:14%"><col style="width:16%"><col style="width:11%"><col style="width:13%"></colgroup><thead><tr><th scope="col">시작일시</th><th scope="col">종료일시</th><th scope="col">담당자</th><th scope="col">팀명</th><th scope="col">시간</th><th scope="col">거리<span class="gps-history-unit">(km)</span></th></tr></thead><tbody class="gps-track-history-items"></tbody></table></div><button type="button" data-more hidden>더 보기</button></section></div>`;
+      <section class="gps-track-history" aria-label="기록 이력"><div class="gps-history-overview"><span data-history-count aria-live="polite">0건</span><button type="button" class="obs-filter-summary" data-apply-saved-filter>저장된 필터 검색</button></div><div class="gps-track-history-frame"><table class="gps-track-history-table" aria-label="이동 기록 이력"><colgroup><col style="width:23%"><col style="width:23%"><col style="width:14%"><col style="width:16%"><col style="width:11%"><col style="width:13%"></colgroup><thead><tr><th scope="col">시작일시</th><th scope="col">종료일시</th><th scope="col">담당자</th><th scope="col">팀명</th><th scope="col">시간</th><th scope="col">거리<span class="gps-history-unit">(km)</span></th></tr></thead><tbody class="gps-track-history-items"></tbody></table></div><button type="button" data-more hidden>더 보기</button></section></div>`;
     document.body.append(panel);
     const start=panel.querySelector('[data-start]'),stop=panel.querySelector('[data-stop]');
     stop.textContent='■'; stop.setAttribute('aria-label','기록 종료'); stop.title='기록 종료';
@@ -57,8 +57,10 @@
     const filters=root.BearGpsTrackFilters;
     let appliedQuery=filters.buildQuery(),historyLoaded=false,period='all',teamId='';
     function paintFilterState(){
+      let saved=null;try{saved=JSON.parse(root.localStorage?.getItem('bearpoint.defaults.tracks')||'null');}catch(_){}
+      panel.querySelector('[data-apply-saved-filter]').disabled=busy||!(saved&&saved.enabled!==false&&(saved.query||saved.team||(saved.period&&saved.period!=='all')));
       panel.querySelector('[data-reset]').disabled=busy||(!displayed&&!search.elements.owner.value.trim()&&!teamId&&period==='all');
-      const amount=Number(!!appliedQuery.team_id)+Number(appliedQuery.from!=null);
+      const amount=Number(!!appliedQuery.owner)+Number(!!appliedQuery.team_id)+Number(appliedQuery.from!=null);
       filterButton.classList.toggle('has-filters',amount>0);filterBadge.hidden=!amount;filterBadge.textContent=String(amount);
       filterButton.title=(filterPanel.hidden?'필터 펼치기':'필터 접기')+(amount?' · '+amount+'개 조건 적용 중':'');
     }
@@ -69,6 +71,19 @@
     const teamSelect=search.elements.team,mineButton=panel.querySelector('[data-mine]'),dateRow=panel.querySelector('.list-filter-dates');
     const today=filters.today();search.elements.day.value=today;search.elements.month.value=today.slice(0,7);search.elements.year.value=today.slice(0,4);
     search.elements.rangeStart.value=today;search.elements.rangeEnd.value=today;
+    function restoreTrackDefaults(){
+    search.elements.owner.value='';teamId='';period='all';appliedQuery=filters.buildQuery();
+    try{
+      const saved=JSON.parse(root.localStorage?.getItem('bearpoint.defaults.tracks')||'null');
+      if(saved&&typeof saved==='object'&&saved.enabled!==false){
+        const next=filters.buildQuery({owner:saved.query,team_id:saved.team,period:saved.period,day:saved.day,month:saved.month,year:saved.year,start:saved.start,end:saved.end});
+        search.elements.owner.value=next.owner;teamId=next.team_id;period=saved.period||'all';
+        for(const [name,key] of [['day','day'],['month','month'],['year','year'],['rangeStart','start'],['rangeEnd','end']])if(typeof saved[key]==='string'&&saved[key])search.elements[name].value=saved[key];
+        appliedQuery=next;
+      }
+    }catch(_){}
+    }
+    restoreTrackDefaults();
     function periodFields(){
       panel.querySelector('[data-range]').hidden=period!=='range';
       dateRow.hidden=!['day','month','year','range'].includes(period);
@@ -413,6 +428,10 @@
       search.elements.owner.value=search.elements.owner.value.trim()===owner?'':owner;filterInput();
     });
     root.addEventListener('bearpoint:profile-changed',paintMine);
+    root.addEventListener('bearpoint:search-defaults-changed',()=>{
+      restoreTrackDefaults();paintTeams();periodFields();paintMine();paintFilterState();
+      if(historyLoaded)void loadHistory().catch(error=>{message.textContent=error.message||String(error);});
+    });
     root.addEventListener('bearpoint:teams-changed',()=>{
       paintTeams();
       for(const row of history.querySelectorAll('[data-track-id]')) {
@@ -428,8 +447,11 @@
     });
     panel.querySelector('[data-reset]').addEventListener('click',()=>void action(async()=>{
       displayed=null;++viewVersion;source.clear();pendingHistoryRow=null;
-      search.elements.owner.value='';teamId='';teamSelect.value='';period='all';periodFields();paintMine();
-      appliedQuery=filters.buildQuery();message.textContent='';setFilterPanelOpen(false);await loadHistory();
+      search.elements.owner.value='';teamId='';teamSelect.value='';period='all';appliedQuery=filters.buildQuery();
+      periodFields();paintMine();message.textContent='';setFilterPanelOpen(false);await loadHistory();
+    }));
+    panel.querySelector('[data-apply-saved-filter]').addEventListener('click',()=>void action(async()=>{
+      restoreTrackDefaults();paintTeams();periodFields();paintMine();message.textContent='';setFilterPanelOpen(false);await loadHistory();
     }));
     more.addEventListener('click',()=>void action(()=>loadHistory(false)));
     panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();button.focus();}});

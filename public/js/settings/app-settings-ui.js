@@ -10,6 +10,18 @@
   dialog.setAttribute("role", "region");
   dialog.dataset.settingsView = "detail";
   dialog.setAttribute("aria-labelledby", "app-settings-title");
+  const searchDefaultsFields = (key, title) => `<fieldset class="app-settings-search-group" data-search-default="${key}"><legend>${title}</legend>
+    <label class="app-settings-search-enable"><span>앱 시작 시 필터 적용</span><input name="enabled" type="checkbox" role="switch" /></label>
+    <label class="app-settings-field">검색<input name="query" maxlength="100" placeholder="${key === 'observations' ? '관측점명·코드·담당자 검색' : key === 'bears' ? '개체 코드·담당자 검색' : '담당자 검색'}" /></label>
+    ${key === 'observations' ? '<label class="app-settings-search-mine"><input name="mine" type="checkbox" /> 내 담당자만 보기</label><p class="app-settings-help">선택하면 설정된 담당자 이름이 기본 검색어로 적용됩니다.</p>' : ''}
+    <label class="app-settings-field">팀<select name="team"><option value="">전체 팀</option></select></label>
+    ${key === 'bears' ? '<label class="app-settings-field">수신 상태<select name="reception"><option value="">전체 상태</option><option value="received">수신완료</option><option value="missing">미수신</option><option value="long">장기 미수신</option></select></label>' : ''}
+    <label class="app-settings-field">등록 기간<select name="period"><option value="all">전체 기간</option><option value="day">일별</option><option value="month">월별</option><option value="year">년별</option><option value="range">기간 지정</option></select></label>
+    <label class="app-settings-field" data-search-date="day" hidden>날짜<input name="day" type="date" /></label>
+    <label class="app-settings-field" data-search-date="month" hidden>월<input name="month" type="month" /></label>
+    <label class="app-settings-field" data-search-date="year" hidden>연도<input name="year" type="number" min="1900" max="9999" /></label>
+    <div data-search-date="range" class="app-settings-search-range" hidden><label class="app-settings-field">시작일<input name="start" type="date" /></label><label class="app-settings-field">종료일<input name="end" type="date" /></label></div>
+  </fieldset>`;
   dialog.innerHTML = `<div class="app-settings-head"><button type="button" class="app-settings-close" aria-label="이전 메뉴로 돌아가기">‹</button><h2 id="app-settings-title">설정</h2></div>
     <div class="app-settings-layout">
       <nav class="app-settings-categories" aria-label="설정 대분류">
@@ -22,6 +34,7 @@
           <button type="button" class="app-settings-tab" id="app-settings-profile-tab" role="tab" aria-selected="true" aria-controls="app-settings-profile-panel" tabindex="0">담당자·팀</button>
           <button type="button" class="app-settings-tab" id="app-settings-tracking-tab" role="tab" aria-selected="false" aria-controls="app-settings-tracking-panel" tabindex="-1" disabled>이동 기록</button>
           <button type="button" class="app-settings-tab" id="app-settings-direction-tab" role="tab" aria-selected="false" aria-controls="app-settings-direction-panel" tabindex="-1" disabled>방위각 보정</button>
+          <button type="button" class="app-settings-tab" id="app-settings-search-tab" role="tab" aria-selected="false" aria-controls="app-settings-search-panel" tabindex="-1">검색 필터</button>
         </div>
         <div class="app-settings-tabs" id="app-settings-app-items" role="tablist" aria-orientation="vertical" aria-labelledby="app-settings-app-category" hidden>
           <button type="button" class="app-settings-tab" id="app-settings-notifications-tab" role="tab" aria-selected="false" aria-controls="app-settings-notifications-panel" tabindex="-1">알림</button>
@@ -60,6 +73,11 @@
         <p class="app-settings-help">기본값은 −7°입니다. 보정이 필요하지 않으면 0°로 설정하세요.</p>
         <p class="app-settings-help">저장된 관측점 방향각과 기존 추적 결과는 변경하지 않습니다. 이 기기에 적용되며, 저장 후 새로 분석하는 결과부터 사용합니다.</p>
         <p class="app-settings-direction-status" role="status" aria-live="polite"></p>
+      </div><div class="app-settings-actions app-settings-footer"><button type="submit" class="app-settings-save">저장</button><button type="button" class="app-settings-cancel">취소</button></div></form>
+    </section><section id="app-settings-search-panel" role="tabpanel" aria-labelledby="app-settings-search-tab" hidden>
+      <form class="app-settings-form app-settings-search-form"><div class="app-settings-body app-settings-fields"><p class="app-settings-intro">자주 쓰는 필터를 메뉴별로 저장하세요. 적용을 켜면 앱 시작 시 사용하고, 목록에서도 다시 불러올 수 있습니다.</p>
+        ${searchDefaultsFields('observations', '관측점')}${searchDefaultsFields('bears', '개체 추적')}${searchDefaultsFields('tracks', '이동 기록')}
+        <p class="app-settings-status app-settings-search-status" role="status"></p>
       </div><div class="app-settings-actions app-settings-footer"><button type="submit" class="app-settings-save">저장</button><button type="button" class="app-settings-cancel">취소</button></div></form>
     </section><section id="app-settings-notifications-panel" role="tabpanel" aria-labelledby="app-settings-notifications-tab" hidden>
       <div class="app-settings-body app-settings-fields">
@@ -136,6 +154,72 @@
   const backButton = dialog.querySelector(".app-settings-back");
   const controlledElement = button => dialog.querySelector("#" + button.getAttribute("aria-controls"));
   let selectedTab = tabs[0];
+  const searchPanel = dialog.querySelector('#app-settings-search-panel');
+  const searchForm = searchPanel.querySelector('form');
+  const searchGroups = [...searchPanel.querySelectorAll('[data-search-default]')];
+  const searchField = (group, name) => group.querySelector(`[name="${name}"]`);
+  function updateSearchDateFields(group) {
+    const period = searchField(group, 'period').value;
+    group.querySelectorAll('[data-search-date]').forEach(element => { element.hidden = element.dataset.searchDate !== period; });
+  }
+  function updateSearchMine(group) {
+    const mine = searchField(group, 'mine'); if (!mine) return;
+    const query = searchField(group, 'query');
+    if (mine.checked) {
+      if (!query.readOnly) query.dataset.previousQuery = query.value;
+      let owner = store.snapshot().profile?.owner || '';
+      try { if (!owner) owner = localStorage.getItem('bearpoint.lastRegisteredOwner') || ''; } catch (_) {}
+      query.value = owner; query.readOnly = true;
+      query.placeholder = owner ? '' : '담당자 설정 후 적용됩니다';
+    } else {
+      if (query.readOnly) query.value = query.dataset.previousQuery || '';
+      query.readOnly = false; query.placeholder = '관측점명·코드·담당자 검색';
+    }
+  }
+  function paintSearchDefaults() {
+    const today = window.BearObservationFilters.dateKey(new Date());
+    for (const group of searchGroups) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem('bearpoint.defaults.' + group.dataset.searchDefault) || 'null'); } catch (_) {}
+      searchField(group, 'enabled').checked = !!saved && saved.enabled !== false;
+      saved = saved || {};
+      const team = searchField(group, 'team');
+      team.replaceChildren();
+      const teams = new Map((store.snapshot().items || []).map(item => [String(item.id), String(item.name || item.team_name || item.id)]));
+      if (saved.team && !teams.has(saved.team)) teams.set(saved.team, saved.teamName || saved.team);
+      for (const [value, label] of [['', '전체 팀'], ...teams]) { const option = document.createElement('option'); option.value = value; option.textContent = label; team.append(option); }
+      for (const name of ['query','team','period','reception','day','month','year','start','end']) {
+        const field = searchField(group, name); if (!field) continue;
+        field.value = saved[name] || ({period:'all',day:today,month:today.slice(0,7),year:today.slice(0,4),start:today,end:today}[name] || '');
+      }
+      const mine = searchField(group, 'mine'); if (mine) mine.checked = !!saved.mine;
+      if (mine) { searchField(group, 'query').readOnly = false; updateSearchMine(group); }
+      updateSearchDateFields(group);
+    }
+    searchPanel.querySelector('.app-settings-search-status').textContent = '';
+  }
+  searchGroups.forEach(group => searchField(group, 'period').addEventListener('change', () => updateSearchDateFields(group)));
+  searchGroups.forEach(group => searchField(group, 'mine')?.addEventListener('change', () => updateSearchMine(group)));
+  searchForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const status = searchPanel.querySelector('.app-settings-search-status');
+    try {
+      const settings = searchGroups.map(group => {
+        const value = {};
+        for (const name of ['query','team','period','reception','day','month','year','start','end']) { const field = searchField(group,name); if (field) value[name] = field.value; }
+        const mine = searchField(group,'mine'); if (mine) value.mine = mine.checked;
+        value.enabled = searchField(group,'enabled').checked;
+        if (value.mine) value.query = '';
+        value.teamName = searchField(group,'team').selectedOptions[0]?.textContent || '';
+        if (value.enabled && window.BearObservationFilters.periodKey(value) === null) throw new Error(group.querySelector('legend').textContent + '의 날짜를 확인해주세요.');
+        if (value.enabled && group.dataset.searchDefault === 'tracks') window.BearGpsTrackFilters.buildQuery({ owner:value.query, team_id:value.team, ...value });
+        return [group.dataset.searchDefault, value];
+      });
+      for (const [key,value] of settings) localStorage.setItem('bearpoint.defaults.' + key, JSON.stringify(value));
+      window.dispatchEvent(new Event('bearpoint:search-defaults-changed'));
+      hideSettings(); trigger.focus();
+    } catch (error) { status.textContent = '검색 설정을 저장하지 못했습니다. ' + (error.message || '다시 시도해주세요.'); }
+  });
   function selectTab(tab, view) {
     selectedTab = tab;
     tabs.forEach(item => {
@@ -147,6 +231,7 @@
     dialog.dataset.settingsView = view;
     sectionTitle.textContent = tab.textContent;
     const panel = controlledElement(tab);
+    if (panel === searchPanel) paintSearchDefaults();
     if (panel === storagePanel) storagePanel.dispatchEvent(new Event("storage-refresh"));
     const fields = panel.querySelector(".app-settings-fields");
     if (fields) fields.scrollTop = 0;

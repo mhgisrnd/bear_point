@@ -145,6 +145,7 @@ window.createObsListModule = function createObsListModule({
   const filterCountEl = document.getElementById("obs-filter-count");
   const filterPanelEl = document.getElementById("obs-filter-panel");
   let mineOwnerFilter = "";
+  let pendingDefaultMine = false;
   const teamFilterEl = document.getElementById("obs-filter-team");
   const datesFilterEl = document.getElementById("obs-filter-dates");
   const periodFilterEl = document.getElementById("obs-filter-period");
@@ -1068,6 +1069,8 @@ window.createObsListModule = function createObsListModule({
       start: startFilterEl?.value || "", end: endFilterEl?.value || "", day: dayFilterEl?.value || "", month: monthFilterEl?.value || "", year: yearFilterEl?.value || "" };
   }
   function lastRegisteredOwner() {
+    const profileOwner = window.BearAppSettings?.getProfile?.()?.owner;
+    if (profileOwner) return String(profileOwner).trim();
     try { return String(window.localStorage.getItem("bearpoint.lastRegisteredOwner") || "").trim(); }
     catch (_) { return ""; }
   }
@@ -1076,17 +1079,31 @@ window.createObsListModule = function createObsListModule({
     filterPanelEl.hidden = !open;
     obsSheetEl?.classList.toggle("obs-sheet--filtering", !!open);
     btnFilterEl?.setAttribute("aria-expanded", String(!!open));
-    filterSummaryEl?.setAttribute("aria-expanded", String(!!open));
     if (open) syncFilterControls();
   }
   function clearObservationFilters() {
     mineOwnerFilter = "";
+    pendingDefaultMine = false;
     if (teamFilterEl) teamFilterEl.value = "";
     if (periodFilterEl) periodFilterEl.value = "all";
     const today = window.BearObservationFilters.dateKey(new Date());
     if (dayFilterEl) dayFilterEl.value = today;
     if (monthFilterEl) monthFilterEl.value = today.slice(0, 7);
     if (yearFilterEl) yearFilterEl.value = today.slice(0, 4);
+  }
+  function restoreObservationDefaults() {
+    clearObservationFilters();
+    if (searchQueryEl) searchQueryEl.value = '';
+    try {
+      const saved = JSON.parse(localStorage.getItem('bearpoint.defaults.observations') || 'null');
+      if (!saved || typeof saved !== 'object' || saved.enabled === false) return;
+      mineOwnerFilter = saved.mine ? lastRegisteredOwner() : '';
+      pendingDefaultMine = !!saved.mine && !mineOwnerFilter;
+      if (searchQueryEl) searchQueryEl.value = saved.mine ? mineOwnerFilter : (typeof saved.query === 'string' ? saved.query : '');
+      if (teamFilterEl && saved.team) { const option = document.createElement('option'); option.value = saved.team; option.textContent = saved.teamName || saved.team; teamFilterEl.append(option); teamFilterEl.value = saved.team; }
+      if (periodFilterEl && typeof saved.period === 'string') periodFilterEl.value = saved.period;
+      for (const [element, key] of [[dayFilterEl,'day'],[monthFilterEl,'month'],[yearFilterEl,'year'],[startFilterEl,'start'],[endFilterEl,'end']]) if (element && typeof saved[key] === 'string' && saved[key]) { element.value = saved[key]; element.dataset.initialized = 'true'; }
+    } catch (_) {}
   }
   function syncFilterControls() {
     if (!periodFilterEl) return;
@@ -1125,8 +1142,15 @@ window.createObsListModule = function createObsListModule({
       filterErrorEl.textContent = invalid ? (current.period === "range" ? "시작일과 종료일을 올바른 순서로 선택해주세요." : "조회할 날짜를 선택하거나 올바른 연도를 입력해주세요.") : "";
     }
     const description = window.BearObservationFilters.summary(current);
-    if (filterSummaryEl) { filterSummaryEl.hidden = !description; filterSummaryEl.textContent = description + " ▾"; filterSummaryEl.title = description; }
-    const count = (current.owner ? 1 : 0) + (current.team ? 1 : 0) + (current.period !== "all" ? 1 : 0);
+    if (filterSummaryEl) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem('bearpoint.defaults.observations') || 'null'); } catch (_) {}
+      const available = !!(saved && saved.enabled !== false && (saved.query || saved.team || saved.mine || (saved.period && saved.period !== 'all')));
+      filterSummaryEl.hidden = false;
+      filterSummaryEl.disabled = !available;
+      filterSummaryEl.title = available ? '설정에 저장된 기본 표시 조건 적용' : '설정에서 관측점 기본 표시 조건을 켜주세요';
+    }
+    const count = (current.owner ? 1 : 0) + (current.team ? 1 : 0) + (current.period !== "all" ? 1 : 0) + (String(searchQueryEl?.value || '').trim() && !current.owner ? 1 : 0);
     if (btnSearchClearEl) btnSearchClearEl.disabled = !String(searchQueryEl?.value || "").trim() && count === 0 && selectedObsIds.size === 0;
     btnFilterEl?.classList.toggle("has-filters", count > 0);
     if (filterCountEl) {
@@ -2007,20 +2031,28 @@ window.createObsListModule = function createObsListModule({
 
     if (searchQueryEl) searchQueryEl.addEventListener("input", applySearch);
     if (btnFilterEl) btnFilterEl.addEventListener("click", () => setFiltersOpen(filterPanelEl.hidden));
-    if (filterSummaryEl) filterSummaryEl.addEventListener("click", () => setFiltersOpen(filterPanelEl.hidden));
+    if (filterSummaryEl) filterSummaryEl.addEventListener("click", () => {
+      restoreObservationDefaults();
+      setFiltersOpen(false);
+      applySearch();
+    });
     if (teamFilterEl) teamFilterEl.addEventListener("change", applySearch);
     if (periodFilterEl) periodFilterEl.addEventListener("change", applySearch);
     for (const element of [dayFilterEl, monthFilterEl, yearFilterEl, startFilterEl, endFilterEl]) if (element) element.addEventListener("input", applySearch);
     if (btnMineFilterEl) btnMineFilterEl.addEventListener("click", () => {
       syncFilterControls();
       const owner = lastRegisteredOwner();
-      if (owner) mineOwnerFilter = mineOwnerFilter === owner ? "" : owner;
+      if (owner) {
+        const enabled = mineOwnerFilter !== owner;
+        mineOwnerFilter = enabled ? owner : "";
+        if (searchQueryEl && (enabled || searchQueryEl.value.trim() === owner)) searchQueryEl.value = enabled ? owner : "";
+      }
       applySearch();
     });
     if (btnSearchClearEl) btnSearchClearEl.addEventListener("click", () => {
       selectedObsIds.clear();
-      if (searchQueryEl) searchQueryEl.value = "";
       clearObservationFilters();
+      if (searchQueryEl) searchQueryEl.value = '';
       setFiltersOpen(false);
       applySearch();
     });
@@ -2041,7 +2073,17 @@ window.createObsListModule = function createObsListModule({
 
   // 모듈 초기 진입 시 이벤트와 기본 UI 상태를 세팅한다.
   function initialize() {
+    restoreObservationDefaults();
     bindEvents();
+    window.addEventListener('bearpoint:search-defaults-changed', () => {
+      restoreObservationDefaults();
+      applySearch();
+    });
+    window.addEventListener('bearpoint:profile-changed', () => {
+      if (!pendingDefaultMine) return;
+      const owner = lastRegisteredOwner();
+      if (owner) { mineOwnerFilter = owner; if (searchQueryEl) searchQueryEl.value = owner; pendingDefaultMine = false; applySearch(); }
+    });
     syncFilterControls();
     setPeekMode(false);
     updateSelectionUI();

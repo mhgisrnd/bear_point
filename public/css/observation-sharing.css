@@ -56,7 +56,8 @@
 .obs-filter-control-row button[aria-pressed="true"] { color: #2257c5; border-color: #aec5ec; background: #edf3ff; }
 .obs-filter-panel button:disabled { opacity: .45; cursor: default; }
 .obs-filter-error { grid-column: 2; margin: 5px 0 0; font-size: 10px; color: #b33745; }
-.obs-filter-summary { max-width: 78%; min-width: 0; padding: 0; border: 0; background: none; color: #426392; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.obs-filter-summary { min-height:28px; padding:4px 9px; border:1px solid #bfd0e7; border-radius:7px; background:#fff; color:#315b91; font:600 11px system-ui,sans-serif; white-space:nowrap; cursor:pointer; }
+.obs-filter-summary:disabled { opacity:.5; cursor:default; }
 .obs-sheet--peek .obs-filter-panel { display: none !important; }
 .obs-sheet .obs-table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .obs-sheet .obs-table thead { display: table-header-group; width: auto; }
@@ -76,7 +77,7 @@
 .obs-overview { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 6px; min-height: 30px; }
 .obs-overview-meta { display: flex; align-items: center; gap: 6px; min-width: 26px; flex: 1 1 auto; overflow: hidden; }
 .obs-overview-meta .obs-list-status__count { flex-shrink: 0; }
-.obs-overview-meta .obs-filter-summary { flex: 0 1 auto; }
+.obs-overview-meta .obs-filter-summary { flex: 0 0 auto; margin-left:auto; }
 .obs-sheet .obs-list-status__count { background: none; padding: 0; min-height: 0; font-size: 11px; color: #67778c; white-space: nowrap; }
 .obs-sync-note { margin: 5px 0 0; color: #936b35; font-size: 10px; font-weight: 500; line-height: 1.4; }
 .obs-selection-actions { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 5px; padding: 0; flex-wrap: nowrap; min-height: 30px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }

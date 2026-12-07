@@ -4,6 +4,16 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('public/js/client-ol.js', 'utf8');
 const transport = fs.readFileSync('public/js/realtime/realtimeList.js', 'utf8');
+test('bulk spreadsheet export includes only checked visible records', () => {
+  let click, exported;
+  const rows = [{ id: '1' }, { id: '2' }, { id: '3' }];
+  const context = vm.createContext({ btnBearsDownloadAllXlsEl: { addEventListener: (_, handler) => { click = handler; } },
+    getFilteredBearEstimates: () => rows, selectedBearEstimateIds: new Set(['2']), downloadAllBearEstimatesXls: items => { exported = items; } });
+  const start = source.indexOf('  if (btnBearsDownloadAllXlsEl) {', source.indexOf('window.setInterval(refreshVisibleBearList'));
+  vm.runInContext(source.slice(start, source.indexOf('  if (btnBearsUploadSelectedEl)', start)), context);
+  click({ preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(Array.from(exported, item => item.id), ['2']);
+});
 function filterContext(values) {
   return vm.createContext({ window: { BearObservationFilters: require('../public/js/obs/observation-filters.js'), BearEstimateStore: require('../public/js/realtime/bear-estimate-store') },
     bearReceptionFilterEl:{value:''},bearStartFilterEl:{value:''},bearEndFilterEl:{value:''},bearPeriodFilterEl: { value: 'all' }, bearDayFilterEl: { value: '' }, bearMonthFilterEl: { value: '' }, bearYearFilterEl: { value: '' }, ...values });

@@ -6032,7 +6032,7 @@
     }
 
     if (btnBearsDownloadAllXlsEl) {
-      btnBearsDownloadAllXlsEl.disabled = totalCount === 0;
+      btnBearsDownloadAllXlsEl.disabled = selectedCount === 0;
     }
 
     const eligible = list.filter(it => selectedBearEstimateIds.has(String(it.id)) && canModifyUnsharedBearEstimate(it)).length;
@@ -6323,8 +6323,37 @@
   function applyBearCodeSearch() {
     repaintUnifiedBearList();
   }
+  function restoreBearDefaults() {
+    if (bearCodeSearchEl) bearCodeSearchEl.value = '';
+    if (bearTeamFilterEl) bearTeamFilterEl.value = '';
+    if (bearReceptionFilterEl) bearReceptionFilterEl.value = '';
+    if (bearPeriodFilterEl) bearPeriodFilterEl.value = 'all';
+    try {
+    const saved = JSON.parse(localStorage.getItem('bearpoint.defaults.bears') || 'null');
+    if (saved && typeof saved === 'object' && saved.enabled !== false) {
+      if (bearCodeSearchEl) bearCodeSearchEl.value = typeof saved.query === 'string' ? saved.query : '';
+      if (bearTeamFilterEl && saved.team) { const option = document.createElement('option'); option.value = saved.team; option.textContent = saved.teamName || saved.team; bearTeamFilterEl.append(option); bearTeamFilterEl.value = saved.team; }
+      if (bearReceptionFilterEl && typeof saved.reception === 'string') bearReceptionFilterEl.value = saved.reception;
+      if (bearPeriodFilterEl && typeof saved.period === 'string') bearPeriodFilterEl.value = saved.period;
+      for (const [element, key] of [[bearDayFilterEl,'day'],[bearMonthFilterEl,'month'],[bearYearFilterEl,'year'],[bearStartFilterEl,'start'],[bearEndFilterEl,'end']]) if (element && typeof saved[key] === 'string' && saved[key]) { element.value = saved[key]; element.dataset.initialized = 'true'; }
+    }
+    } catch (_) {}
+  }
+  restoreBearDefaults();
+  window.addEventListener('bearpoint:search-defaults-changed', () => {
+    restoreBearDefaults();
+    syncBearFilterControls();
+    applyBearCodeSearch();
+  });
   function syncBearFilterControls() {
     syncBearMineShortcut();
+    const savedButton = document.getElementById('bear-apply-saved-filter');
+    if (savedButton) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem('bearpoint.defaults.bears') || 'null'); } catch (_) {}
+      savedButton.disabled = !(saved && saved.enabled !== false && (saved.query || saved.team || saved.reception || (saved.period && saved.period !== 'all')));
+      savedButton.title = savedButton.disabled ? '설정에서 개체 추적 기본 표시 조건을 켜주세요' : '저장된 필터 검색';
+    }
     const teams = new Map();
     for (const item of currentBearEstimateItems) {
       const team = globalThis.window?.BearTeamDisplay?.resolve(item) || item;
@@ -6358,7 +6387,7 @@
       bearFilterErrorEl.hidden = !invalid;
       bearFilterErrorEl.textContent = invalid ? (period === "range" ? "시작일과 종료일을 올바른 순서로 선택해주세요." : "조회할 날짜를 선택하거나 올바른 연도를 입력해주세요.") : "";
     }
-    const count = Number(!!bearTeamFilterEl?.value) + Number(!!bearReceptionFilterEl?.value) + Number(period !== "all");
+    const count = Number(!!bearTeamFilterEl?.value) + Number(!!bearReceptionFilterEl?.value) + Number(period !== "all") + Number(!!String(bearCodeSearchEl?.value || '').trim());
     btnBearFilterEl?.classList.toggle("has-filters", count > 0);
     if (bearFilterCountEl) { bearFilterCountEl.hidden = count === 0; bearFilterCountEl.textContent = String(count); }
     if (btnBearCodeClearEl) btnBearCodeClearEl.disabled = !String(bearCodeSearchEl?.value || "").trim() && count === 0 && selectedBearEstimateIds.size === 0;
@@ -6366,6 +6395,12 @@
   if (btnBearFilterEl) btnBearFilterEl.addEventListener("click", () => {
     bearFilterPanelEl.hidden = !bearFilterPanelEl.hidden;
     btnBearFilterEl.setAttribute("aria-expanded", String(!bearFilterPanelEl.hidden));
+  });
+  document.getElementById('bear-apply-saved-filter')?.addEventListener('click', () => {
+    restoreBearDefaults();
+    if (bearFilterPanelEl) bearFilterPanelEl.hidden = true;
+    btnBearFilterEl?.setAttribute('aria-expanded', 'false');
+    applyBearCodeSearch();
   });
   for (const select of [bearTeamFilterEl, bearPeriodFilterEl, bearReceptionFilterEl]) select?.addEventListener("change", applyBearCodeSearch);
   for (const input of [bearDayFilterEl, bearMonthFilterEl, bearYearFilterEl, bearStartFilterEl, bearEndFilterEl]) input?.addEventListener("input", applyBearCodeSearch);
@@ -6377,18 +6412,14 @@
   });
   if (btnBearCodeClearEl) btnBearCodeClearEl.addEventListener("click", function () {
     selectedBearEstimateIds.clear();
-    bearCodeSearchEl.value = "";
-    if (bearTeamFilterEl) bearTeamFilterEl.value = "";
-    if (bearReceptionFilterEl) bearReceptionFilterEl.value = "";
-    if (bearPeriodFilterEl) bearPeriodFilterEl.value = "all";
-    const today = window.BearObservationFilters.dateKey(new Date());
-    if (bearDayFilterEl) bearDayFilterEl.value = today;
-    if (bearMonthFilterEl) bearMonthFilterEl.value = today.slice(0, 7);
-    if (bearYearFilterEl) bearYearFilterEl.value = today.slice(0, 4);
+    if (bearCodeSearchEl) bearCodeSearchEl.value = '';
+    if (bearTeamFilterEl) bearTeamFilterEl.value = '';
+    if (bearReceptionFilterEl) bearReceptionFilterEl.value = '';
+    if (bearPeriodFilterEl) bearPeriodFilterEl.value = 'all';
     if (bearFilterPanelEl) bearFilterPanelEl.hidden = true;
-    btnBearFilterEl?.setAttribute("aria-expanded", "false");
+    btnBearFilterEl?.setAttribute('aria-expanded', 'false');
     applyBearCodeSearch();
-    bearCodeSearchEl.focus();
+    bearCodeSearchEl?.focus();
   });
 
   const btnBearsRefresh = document.getElementById("btn-bears-refresh");
@@ -6432,7 +6463,7 @@
     btnBearsDownloadAllXlsEl.addEventListener("click", function (event) {
       event.preventDefault();
       event.stopPropagation();
-      downloadAllBearEstimatesXls(getFilteredBearEstimates());
+      downloadAllBearEstimatesXls(getFilteredBearEstimates().filter(item => selectedBearEstimateIds.has(String(item.id))));
     });
   }
 

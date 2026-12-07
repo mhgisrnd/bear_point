@@ -69,7 +69,7 @@
       <div class="obs-overview">
         <div class="obs-overview-meta">
           <span class="obs-list-status__count" id="obs-list-count">0건</span>
-          <button id="obs-filter-summary" class="obs-filter-summary" type="button" aria-controls="obs-filter-panel" aria-expanded="false" hidden></button>
+          <button id="obs-filter-summary" class="obs-filter-summary" type="button">저장된 필터 검색</button>
         </div>
         <div class="obs-selection-actions" id="obs-selection-actions" hidden>
           <span class="sel-count-badge" id="obs-selected-count" hidden>0개 선택</span>
@@ -261,9 +261,10 @@
               <div class="bears-toolbar__row bears-toolbar__row--top">
                 <span class="bears-toolbar__summary" id="bears-toolbar-summary" aria-live="polite" hidden></span>
                 <div class="bears-toolbar__top-actions">
-                  <button class="bears-toolbar-btn bears-toolbar-btn--ghost bears-toolbar-btn--excel-all" id="btn-bears-download-all-xls" type="button" aria-label="엑셀 일괄 다운로드" disabled>
+                  <button class="obs-filter-summary" id="bear-apply-saved-filter" type="button">저장된 필터 검색</button>
+                  <button class="bears-toolbar-btn bears-toolbar-btn--ghost bears-toolbar-btn--excel-all" id="btn-bears-download-all-xls" type="button" aria-label="선택한 개체 엑셀 다운로드" disabled>
                     <span class="bears-toolbar-btn__excel-icon" aria-hidden="true"></span>
-                    <span>일괄 다운로드</span>
+                    <span>선택 다운로드</span>
                   </button>
                   <button class="bears-toolbar-btn bears-toolbar-btn--ghost bears-toolbar-btn--realtime-upload" id="btn-bears-upload-selected" type="button" aria-label="선택한 미공유 추적위치 공유" disabled>
                     <span class="bears-toolbar-btn__upload-icon" aria-hidden="true"></span>
