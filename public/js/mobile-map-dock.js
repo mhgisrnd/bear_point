@@ -7,8 +7,8 @@
     const registration = document.getElementById('register-box');
     const dock = document.createElement('section'); dock.setAttribute('id','mobile-map-dock'); dock.hidden=true; dock.setAttribute('aria-label','지도 메뉴');
     const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-    dock.innerHTML=`<div class="mobile-dock-head"><button type="button" class="mobile-dock-fold" aria-controls="mobile-dock-content" aria-expanded="false"><span class="mobile-dock-grip" aria-hidden="true"></span><strong></strong><span class="mobile-dock-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 5-5 5 5"/></svg></span></button><div class="mobile-dock-actions"></div></div>
-      <div class="mobile-dock-content" id="mobile-dock-content" hidden></div>
+    dock.innerHTML=`<div class="mobile-dock-sheet"><div class="mobile-dock-head"><button type="button" class="mobile-dock-fold" aria-controls="mobile-dock-content" aria-expanded="false"><span class="mobile-dock-grip" aria-hidden="true"></span><strong></strong><span class="mobile-dock-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 5-5 5 5"/></svg></span></button><div class="mobile-dock-actions"></div></div>
+      <div class="mobile-dock-content" id="mobile-dock-content" hidden></div></div>
       <nav class="mobile-dock-nav" aria-label="지도 기능">
         <button type="button" data-menu="observations">${icon('<path d="m7 21 5-17 5 17M9 14h6M8 18h8M5 5a10 10 0 0 0 0 8m14-8a10 10 0 0 1 0 8M8 7a6 6 0 0 0 0 4m8-4a6 6 0 0 1 0 4"/>')}<span>관측점</span></button>
         <button type="button" data-menu="bears">${icon('<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M4 12a8 8 0 0 1 16 0v2a8 8 0 0 1-16 0z"/><path d="M9 11h.01M15 11h.01m-5 4 2 2 2-2"/>')}<span>개체 추적</span></button>
@@ -25,7 +25,7 @@
       dock.querySelector('.mobile-dock-nav').append(settingsButton);
     }
     let settingsReturn=null;
-    const content=dock.querySelector('.mobile-dock-content'),fold=dock.querySelector('.mobile-dock-fold');
+    const content=dock.querySelector('.mobile-dock-content'),sheet=dock.querySelector('.mobile-dock-sheet'),fold=dock.querySelector('.mobile-dock-fold');
     const actions=dock.querySelector('.mobile-dock-actions'),title=fold.querySelector('strong');
     const settingsClose=document.createElement('button');
     settingsClose.className='mobile-dock-settings-close';settingsClose.setAttribute('type','button');
@@ -44,10 +44,12 @@
       const marker=document.createComment('mobile dock home');element.before(marker);homes.set(element,marker);
     }
     let active='bears',expanded=false,full=false,filtering=false,mobile=null,restoring=false,registrationWasOpen=false,restoreExpanded=false,restoreFull=false;
-    let slideAnimation=null;
+    let slideAnimation=null,slideCompanions=[];
     function stopSlide(){
       const animation=slideAnimation;slideAnimation=null;
       animation?.cancel();
+      slideCompanions.forEach(item=>item.cancel());slideCompanions=[];
+      dock.style.removeProperty('height');dock.style.removeProperty('max-height');
       dock.classList.remove('is-sliding');content.removeAttribute('inert');content.hidden=!expanded;
     }
     function captureHeight(){
@@ -60,21 +62,43 @@
       if(Math.abs(target-height)<1)return;
       content.hidden=false;dock.classList.add('is-sliding');
       if(!expanded)content.setAttribute('inert','');
-      const animation=dock.animate([
-        {height:height+'px',maxHeight:height+'px'},
-        {height:target+'px',maxHeight:target+'px'}
-      ],{duration:260,easing:'cubic-bezier(.22,.8,.25,1)'});
+      let animation;
+      if(mobile && typeof sheet.animate==='function'){
+        const maxHeight=Math.max(height,target);
+        dock.style.setProperty('height',maxHeight+'px');dock.style.setProperty('max-height',maxHeight+'px');
+        const travel=Math.abs(target-height);
+        document.body.style.setProperty('--mobile-dock-height',Math.ceil(target)+'px');
+        for(const element of [document.querySelector('.map-right-controls'),document.querySelector('.map-legend-disclosure')]){
+          if(typeof element?.animate==='function'){
+            const companion=element.animate([
+              {transform:`translateY(${target-height}px)`},{transform:'translateY(0px)'}
+            ],{duration:260,easing:'cubic-bezier(.22,.8,.25,1)'});
+            companion.finished.catch(()=>{});slideCompanions.push(companion);
+          }
+        }
+        animation=sheet.animate([
+          {transform: `translateY(${target>height?travel:0}px)`},
+          {transform: `translateY(${target>height?0:travel}px)`}
+        ],{duration:260,easing:'cubic-bezier(.22,.8,.25,1)'});
+      }else{
+        animation=dock.animate([
+          {height:height+'px',maxHeight:height+'px'},
+          {height:target+'px',maxHeight:target+'px'}
+        ],{duration:260,easing:'cubic-bezier(.22,.8,.25,1)'});
+      }
       slideAnimation=animation;
       const finish=()=>{
         if(slideAnimation!==animation)return;
-        slideAnimation=null;dock.classList.remove('is-sliding');content.removeAttribute('inert');content.hidden=!expanded;measure();
+        slideAnimation=null;slideCompanions=[];dock.style.removeProperty('height');dock.style.removeProperty('max-height');dock.classList.remove('is-sliding');content.removeAttribute('inert');content.hidden=!expanded;measure();
       };
       animation.finished.then(finish,finish);
     }
     function restore(element){const marker=homes.get(element);marker.parentNode.insertBefore(element,marker.nextSibling);}
     function measure(){
       if(!mobile)return;
-      document.body.style.setProperty('--mobile-dock-height',Math.ceil(dock.getBoundingClientRect().height)+'px');
+      if(slideAnimation)return;
+      const visibleHeight=drag?.moved&&!drag.tablet&&Number.isFinite(drag.visibleHeight)?drag.visibleHeight:dock.getBoundingClientRect().height;
+      document.body.style.setProperty('--mobile-dock-height',Math.ceil(visibleHeight)+'px');
       const controls=document.querySelector('.map-right-controls');
       if(controls)document.body.style.setProperty('--mobile-controls-height',Math.ceil(controls.getBoundingClientRect().height)+'px');
     }
@@ -176,10 +200,12 @@
         if(event.cancelable)event.preventDefault();return;
       }
       if(!drag.initial&&delta<0)return;
-      if(!drag.moved){stopSlide();drag.moved=true;if(delta>0){dock.classList.remove('is-detail');onBeforeOpen?.();}if(!expanded)select(active);dock.classList.add('is-dragging');}
+      if(!drag.moved){stopSlide();drag.moved=true;if(delta>0){dock.classList.remove('is-detail');onBeforeOpen?.();}if(!expanded){select(active);stopSlide();}drag.baseHeight=Math.max(drag.dockHeight-drag.height,dock.getBoundingClientRect().height-content.getBoundingClientRect().height);dock.classList.add('is-dragging');}
       drag.delta=delta;
       const max=Math.max(60,root.innerHeight-140);
       const height=Math.max(0,Math.min(max,drag.height+delta));
+      drag.visibleHeight=Math.max(0,drag.baseHeight+height);
+      dock.style.setProperty('--dock-drag-fixed-height',max+'px');
       dock.style.setProperty('--dock-drag-content-height',height+'px');
       content.hidden=false;
       if(event.cancelable)event.preventDefault();
@@ -204,8 +230,8 @@
         if(fold.hasPointerCapture?.(previous.id))fold.releasePointerCapture(previous.id);
         return;
       }
-      const previousHeight=dock.getBoundingClientRect().height;
-      dock.classList.remove('is-dragging');dock.style.removeProperty('--dock-drag-content-height');
+      const previousHeight=previous.moved&&Number.isFinite(previous.visibleHeight)?previous.visibleHeight:dock.getBoundingClientRect().height;
+      dock.classList.remove('is-dragging');dock.style.removeProperty('--dock-drag-content-height');dock.style.removeProperty('--dock-drag-fixed-height');
       if(previous.moved){
         const half=Math.max(60,Math.min(root.innerHeight*.36,340)-48);
         if(cancel){expanded=previous.initial;full=previous.full;}

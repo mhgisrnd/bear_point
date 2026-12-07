@@ -178,6 +178,31 @@ test('tap folding animates sheet height and keeps closing content inert until co
   env.api.select('bears');assert.equal(animations.length,2);
 });
 
+test('portrait sheet moves without animating list height and restores layout after closing',async()=>{
+  const env=environment(),dock=env.document.getElementById('mobile-map-dock');
+  const sheet=dock.querySelector('.mobile-dock-sheet'),content=dock.querySelector('.mobile-dock-content'),animations=[];
+  env.root.matchMedia=()=>({matches:false});
+  dock.getBoundingClientRect=()=>({height:dock.classList.contains('is-expanded')?300:100});
+  dock.animate=()=>{throw new Error('portrait dock height should not be animated');};
+  sheet.animate=(frames,options)=>{
+    let finish,reject;
+    const animation={frames,options,finished:new Promise((resolve,fail)=>{finish=resolve;reject=fail;}),cancel(){reject();},finish(){finish();}};
+    animations.push(animation);return animation;
+  };
+  env.api.select('bears');
+  assert.equal(animations[0].frames[0].transform,'translateY(200px)');
+  assert.equal(animations[0].frames[1].transform,'translateY(0px)');
+  assert.equal(dock.style.height,'300px');
+  animations[0].finish();await Promise.resolve();
+  assert.equal(dock.style.height,undefined);
+  env.api.collapse();
+  assert.equal(content.hasAttribute('inert'),true);
+  assert.equal(animations[1].frames[1].transform,'translateY(200px)');
+  animations[1].finish();await Promise.resolve();
+  assert.equal(content.hidden,true);
+  assert.equal(dock.style.height,undefined);
+});
+
 test('recording indicator persists across menu changes; folding the dock does not stop GPS',()=>{
   const env=environment(),dock=env.document.getElementById('mobile-map-dock');
   env.api.select('tracking');assert.equal(env.calls.gpsOpen,1);assert.equal(env.track.hidden,false);

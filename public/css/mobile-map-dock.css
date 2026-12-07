@@ -37,6 +37,7 @@ body.bp-map-dock #register-box .obs-reg-section--detector { margin-top:6px; bord
 }
 body.bp-map-dock #register-box .obs-reg-footer { flex:0 0 auto; }
 body.bp-map-dock #mobile-map-dock { position: fixed; left: var(--safe-left,0px); right: var(--safe-right,0px); bottom: 0; display: flex; flex-direction: column; max-height: calc(var(--mobile-sheet-height) + 64px + var(--safe-bottom,0px)); padding-bottom: var(--safe-bottom,0px); z-index: 10000; border: 1px solid #dce4ed; border-bottom: 0; border-radius: 17px 17px 0 0; background: #fff; box-shadow: 0 -4px 22px #142a4020; color: #243c56; font: 12px/1.4 system-ui,sans-serif; box-sizing: border-box; overflow: hidden; }
+.mobile-dock-sheet { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; overflow:hidden; }
 .mobile-dock-head { display: flex; flex: 0 0 auto; align-items: center; min-height: 42px; padding: 6px 10px 3px; gap: 6px; position: relative; }
 .mobile-dock-fold { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 32px; padding: 5px 4px; border: 0; color: inherit; background: none; text-align: left; font: inherit; cursor: pointer; }
 .mobile-dock-fold { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -53,6 +54,11 @@ body.bp-map-dock #mobile-map-dock:not([data-menu="settings"]) .mobile-dock-head 
 body.bp-map-dock #mobile-map-dock:not([data-menu="settings"]) .mobile-dock-chevron { top: 14px; }
 body.bp-mobile-dock #mobile-map-dock.is-sliding .mobile-dock-content { flex: 1 1 auto; max-height: none; pointer-events: none; }
 body.bp-mobile-dock #mobile-map-dock.is-sliding .mobile-dock-content * { pointer-events: none !important; }
+body.bp-mobile-dock #mobile-map-dock.is-sliding .mobile-dock-head,
+body.bp-mobile-dock #mobile-map-dock.is-sliding .mobile-dock-actions { display:flex; }
+body.bp-mobile-dock #mobile-map-dock.is-sliding .mobile-dock-nav { position:relative; z-index:1; }
+body.bp-mobile-dock #mobile-map-dock:is(.is-sliding,.is-dragging) { background:transparent; border-color:transparent; box-shadow:none; }
+body.bp-mobile-dock #mobile-map-dock:is(.is-sliding,.is-dragging) .mobile-dock-sheet { background:#fff; border:1px solid #dce4ed; border-radius:17px 17px 0 0; box-shadow:0 -4px 22px #142a4020; }
 .is-expanded .mobile-dock-chevron svg { transform: rotate(180deg); }
 .mobile-dock-fold:active .mobile-dock-chevron { background: #dfeaf8; box-shadow: inset 0 1px 3px #1c3b5920; }
 .mobile-dock-fold:focus-visible .mobile-dock-chevron { border-color: #739de5; }
@@ -75,7 +81,9 @@ body.bp-map-dock #mobile-map-dock.is-full { --mobile-sheet-height: calc(100dvh -
 body.bp-mobile-dock #mobile-map-dock.is-detail { --mobile-sheet-height: min(36dvh,340px); }
 body.bp-mobile-dock #mobile-map-dock.is-detail :is(#obs-filter-panel, #bear-filter-panel, .gps-history-filters) { display: none; }
 body.bp-map-dock #mobile-map-dock.is-dragging { --mobile-sheet-height: calc(100dvh - 76px - var(--safe-top,0px) - var(--safe-bottom,0px)); height: auto; }
-#mobile-map-dock.is-dragging .mobile-dock-content { height: var(--dock-drag-content-height,0px); max-height: var(--dock-drag-content-height,0px); flex: 0 0 auto; }
+body.bp-mobile-dock #mobile-map-dock.is-dragging .mobile-dock-content { height:var(--dock-drag-fixed-height,0px); max-height:var(--dock-drag-fixed-height,0px); flex:0 0 auto; }
+body.bp-mobile-dock #mobile-map-dock.is-dragging .mobile-dock-sheet { flex:0 0 auto; transform:translateY(calc(var(--dock-drag-fixed-height,0px) - var(--dock-drag-content-height,0px))); }
+body.bp-mobile-dock #mobile-map-dock.is-dragging .mobile-dock-nav { position:relative; z-index:1; }
 .mobile-dock-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); flex: 0 0 auto; gap: 8px; padding: 6px 10px 7px; border-top: 1px solid #dfe7f0; background: #fff; }
 .mobile-dock-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 49px; position: relative; padding: 4px; border: 0; border-radius: 12px; background: none; color: #5c6b7e; font: 700 11px/1.3 system-ui,sans-serif; cursor: pointer; touch-action: manipulation; }
 .mobile-dock-nav svg { width: 22px; height: 22px; }
