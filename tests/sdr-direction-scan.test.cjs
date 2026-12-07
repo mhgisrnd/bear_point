@@ -62,7 +62,7 @@ test('strength scale spreads close levels while identical levels are drawn with 
   assert.equal(strengthScale([-43, -43]).fraction(-43), 0.5);
 });
 
-function scanFixture(plugins = {}) {
+function scanFixture(plugins = {}, options = {}) {
   let time = 1000, nextTimer = 0;
   const sensors = new Map(), timers = new Map(), nodes = new Map();
   const window = {
@@ -82,10 +82,69 @@ function scanFixture(plugins = {}) {
     return nodes.get(key);
   };
   const panel = { querySelector: selector => node(selector.slice(16, -1)) };
-  const scan = load(window).mount(panel);
+  const scan = load(window).mount(panel, options);
   const emit = (angle, beta = 0) => sensors.get('deviceorientationabsolute')({ type: 'deviceorientationabsolute', alpha: 360 - angle, beta });
-  return { scan, node, emit, sensors, timers, setTime: value => { time = value; } };
+  return { scan, node, emit, sensors, timers, window, setTime: value => { time = value; } };
 }
+
+test('live direction displays incoming pulses automatically and resets for a new source', () => {
+  const fixture = scanFixture({}, { live: true });
+  fixture.scan.update(true, 'usb:148241000', 'usb');
+  fixture.emit(90);
+  assert.equal(fixture.node('start').hidden, true);
+  fixture.scan.push('usb:148241000', 1, 0, -40, 700);
+  assert.match(fixture.node('chart').innerHTML, /sdr-direction-ray/);
+  assert.equal(fixture.node('status').textContent, '신호 감지 중');
+  assert.equal(fixture.node('reset').hidden, true);
+  fixture.setTime(1100);
+  fixture.emit(140);
+  fixture.scan.push('usb:148241000', 2, 0, -75, 700);
+  assert.equal([...fixture.node('chart').innerHTML.matchAll(/sdr-direction-live-ray/g)].length, 2);
+  fixture.setTime(5200);
+  for (const callback of [...fixture.timers.values()]) callback();
+  assert.equal(fixture.node('chart').innerHTML, '');
+  assert.equal(fixture.node('status').textContent, '신호 대기 중');
+  fixture.scan.update(true, 'usb:149000000', 'usb');
+  assert.equal(fixture.node('chart').innerHTML, '');
+});
+
+test('receiver direction display uses the same filtered heading as observation registration', () => {
+  const fixture = scanFixture();
+  fixture.window.BearReceiverCompass = { heading: () => 128.4 };
+  fixture.scan.update(true, 'usb:148241000', 'usb');
+  fixture.emit(140);
+  assert.equal(fixture.node('heading').textContent, '128°');
+});
+
+test('live signals in adjacent 2-degree directions remain distinct', () => {
+  const fixture = scanFixture({}, { live: true });
+  fixture.scan.update(true, 'usb:148241000', 'usb');
+  fixture.emit(90);
+  fixture.scan.push('usb:148241000', 1, 0, -40, 700);
+  fixture.setTime(1100);
+  fixture.emit(92);
+  fixture.scan.push('usb:148241000', 2, 0, -40, 700);
+  assert.equal([...fixture.node('chart').innerHTML.matchAll(/sdr-direction-live-ray/g)].length, 2);
+});
+
+test('stationary direction keeps responding to new pulses and fades down after they stop', () => {
+  const fixture = scanFixture({}, { live: true });
+  fixture.scan.update(true, 'usb:148241000', 'usb');
+  fixture.emit(90);
+  fixture.scan.push('usb:148241000', 1, 0, -40, 700);
+  fixture.setTime(2000);
+  fixture.scan.push('usb:148241000', 2, 0, -30, 700);
+  assert.equal(fixture.node('status').textContent, '신호 감지 중');
+  const renewed = fixture.node('chart').innerHTML;
+  fixture.setTime(4000);
+  for (const callback of [...fixture.timers.values()]) callback();
+  const fading = fixture.node('chart').innerHTML;
+  assert.match(fading, /opacity="0\.50"/);
+  assert.notEqual(fading.match(/d="([^"]+)"/)[1], renewed.match(/d="([^"]+)"/)[1]);
+  fixture.setTime(6100);
+  for (const callback of [...fixture.timers.values()]) callback();
+  assert.equal(fixture.node('chart').innerHTML, '');
+});
 
 test('AR uses the compass once and follows the ARCore rotation thereafter', async () => {
   let pose, closed = 0;

@@ -19,7 +19,7 @@
     <div data-receiver-selector class="sdr-operation" role="group" aria-label="수신기 연결 방식"></div>
     <section class="sdr-section sdr-direction" data-direction-panel hidden>
       <div class="sdr-direction-ar-target" data-direction-ar-target hidden></div>
-      <h3 class="sdr-stage-heading">안테나 방향 탐색</h3>
+      <h3 class="sdr-stage-heading">방향별 신호</h3>
       <div class="sdr-direction-layout">
         <figure class="sdr-direction-visual">
           <svg class="sdr-direction-dial" viewBox="-100 -66 332 332" role="img" aria-label="나침반과 방향별 수신 신호 세기">
@@ -29,7 +29,7 @@
             <g data-direction-rotate><g data-direction-sector></g><g data-direction-ring class="heading-dial__ring"></g><g data-direction-bearing-coverage></g><g data-direction-chart></g><g data-direction-marker></g></g>
             <path data-direction-index class="heading-dial__index" d="M60 8H72L66 18Z" hidden/>
             <text data-direction-heading x="66" y="99" class="sdr-direction-bearing">—°</text>
-            <text data-direction-caption x="66" y="120" class="sdr-direction-caption">안테나 방향</text>
+            <text data-direction-caption x="66" y="120" class="sdr-direction-caption">기기 방향</text>
           </svg>
           <figcaption class="sdr-note">안쪽 표시는 돌아본 방향, 바깥 막대는 잡힌 신호의 상대 세기예요.</figcaption>
         </figure>
@@ -209,9 +209,9 @@
     shareLogs: options => plugin.shareDiagnostic(options),
     deleteLog: id => plugin.deleteDiagnostic({ id })
   });
-  const directionExperimentEnabled = false;
+  const directionExperimentEnabled = true;
   const directionPanel = dialog.querySelector("[data-direction-panel]");
-  const direction = directionExperimentEnabled ? window.BearDirectionScan?.mount(directionPanel) : null;
+  const direction = directionExperimentEnabled ? window.BearDirectionScan?.mount(directionPanel, { live: true }) : null;
   const workflowStages = { usb: null, bluetooth: null };
   let showingDiagnostics = false;
   const workflowButtons = ["connection", "setup", "monitor", "direction", "diagnostics"].map(stage => ({
@@ -228,7 +228,7 @@
       ? `usb:${rf.listenFrequencyHz}` : null;
   }
   function updateDirection(audioFrame) {
-    if (!direction || dialog.dataset.receiverStage !== "direction") return;
+    if (!direction || dialog.dataset.receiverStage !== "monitor") return;
     const source = directionSource();
     direction.update(dialog.open && !document.hidden, source, workflowTransport());
     const pulse = audioFrame || current?.reception;
@@ -275,12 +275,17 @@
     dialog.dataset.receiverStage = stage;
     dialog.dataset.receiverLive = String(live);
     dialog.dataset.directionAvailable = String(!!direction);
-    directionPanel.hidden = stage !== "direction";
-    if (stage === "direction") updateDirection();
-    else direction?.update(false, null);
+    directionPanel.hidden = stage !== "monitor";
+    if (stage === "monitor" && dialog.open) {
+      if (!designPreview) void window.BearReceiverCompass?.start().catch(() => {});
+      updateDirection();
+    } else {
+      direction?.update(false, null);
+      window.BearReceiverCompass?.release();
+    }
     for (const item of workflowButtons) {
       item.button.setAttribute("aria-current", item.stage === stage ? showingDiagnostics ? "page" : "step" : "false");
-      if (item.stage === "direction") item.button.hidden = !direction;
+      if (item.stage === "direction") item.button.hidden = true;
       item.button.disabled = item.stage === "setup" ? !canSetup : item.stage === "monitor" ? !canMonitor : item.stage === "direction" ? !canFindDirection : false;
     }
   }
@@ -1224,7 +1229,8 @@
         (current.reception.listenFrequencyHz || current.reception.frequencyHz) !== Math.round(Number(frequency.value) * 1e6) ||
         !["receiving", "idle"].includes(current.receptionState)) return;
     if (typeof window.BearSdrRegistration?.open !== "function") throw new Error("관측점 등록 화면을 준비하지 못했습니다. 앱을 다시 열어주세요.");
-    const context = { bearCode: selectedAnimal?.code || "", frequencyHz: current.reception.listenFrequencyHz || current.reception.frequencyHz,
+    const context = { bearCode: selectedAnimal?.code || "", frequencyHz: current.reception.listenFrequencyHz || current.reception.frequencyHz, useLiveDirection: true,
+      liveHeading: window.BearReceiverCompass?.heading() ?? null,
       frequencySlot: selectedAnimal?.frequencies.find(f => f.hz === selectedAnimalHz)?.slot || null };
     const attempt = ++connectionAttempt;
     await plugin.stopReception();
@@ -1323,6 +1329,7 @@
   }
   bluetooth = window.BearIcR30?.mount(dialog, {
     designPreview: () => designPreview,
+    useLiveDirection: true,
     usbLocked: () => busy || (plugin && !current) || ["connected", "permissionPending"].includes(current?.state),
     favorites: {
       has: code => favoriteCodes.has(favoriteCode(code)),

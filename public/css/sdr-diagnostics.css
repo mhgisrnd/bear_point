@@ -326,6 +326,7 @@
 .sdr-direction-visited { stroke: #22867d; stroke-width: 3; stroke-linecap: round; }
 .sdr-direction-range { fill: none; stroke: #c9e5e8; stroke-width: 8; stroke-linecap: round; }
 .sdr-direction-ray { stroke: #22867d; stroke-width: 3; stroke-linecap: round; }
+.sdr-direction-live-ray { stroke-width: 3; }
 .sdr-direction-peak { fill: #b45309; }
 .sdr-direction-bearing { text-anchor: middle; fill: #172b3a; font: 600 26px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .sdr-direction-caption { text-anchor: middle; fill: #526477; font: 600 10px system-ui, sans-serif; }
@@ -340,6 +341,15 @@
 .sdr-direction-camera video { width: 92px; height: 52px; margin-inline-start: 8px; object-fit: cover; vertical-align: middle; border-radius: 6px; }
 .sdr-direction [data-direction-report] { border-top: 1px solid #dce6eb; padding-top: 12px; }
 .sdr-direction [data-direction-result] { color: #145d75; font-size: 20px; }
+/* 3단계 안에서 방향별 신호를 주파수 카드와 함께 표시한다. */
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-direction:not([hidden]) { grid-area:direction; grid-column:auto; width:100%; min-width:0; margin:0 0 10px; padding:12px; border:1px solid #dce6eb; border-radius:14px; background:#fff; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-layout { display:block; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-visual { order:initial; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-dial { width:min(100%, 210px); }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-steps,
+.sdr-dialog[data-receiver-stage="monitor"] :is([data-direction-start], [data-direction-refine], [data-direction-refine-alternative], [data-direction-direct], [data-direction-finish], [data-direction-guide], [data-direction-progress], [data-direction-camera-options], .sdr-direction-visual figcaption) { display:none; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-actions { margin:6px 0; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-visual figcaption { font-size:12px; }
 @media (orientation: portrait), (max-width: 719px) {
   .sdr-direction-visual { order: 1; }
   .sdr-direction-dial { width: min(100%, 290px); }
@@ -821,3 +831,12 @@
 }
 .sdr-design-preview-notice { margin:0; padding:8px 16px; background:#fff5db; color:#704900; font-size:12px; line-height:1.45; }
 .sdr-design-preview-notice[hidden] { display:none; }
+@media (min-width:720px) and (orientation:landscape) {
+  .sdr-dialog[data-receiver-stage="monitor"]:not([data-search-compact="true"]) .sdr-body { grid-template-areas:"error error" "signal tuning" "signal direction" "diagnostics diagnostics"; }
+}
+@media (min-width:600px) and (orientation:portrait) {
+  .sdr-dialog[data-receiver-stage="monitor"]:not([data-search-compact="true"]) .sdr-body { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"error error" "signal signal" "tuning direction" "diagnostics diagnostics"; gap:0 10px; }
+}
+@media (max-width:599px) and (orientation:portrait), (max-width:719px) and (orientation:landscape) {
+  .sdr-dialog[data-receiver-stage="monitor"]:not([data-search-compact="true"]) .sdr-body { grid-template-areas:"error" "signal" "tuning" "direction" "diagnostics"; }
+}

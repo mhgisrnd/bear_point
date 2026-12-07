@@ -1616,6 +1616,11 @@ window.createObsRegisterModule = function createObsRegisterModule({
       open();
     }
     regBearEl.value = code;
+    if (context.useLiveDirection && Number.isFinite(context.liveHeading)) {
+      latestLive.heading = ((context.liveHeading % 360) + 360) % 360;
+      if (regHeadingEl) regHeadingEl.value = String(Math.round(latestLive.heading) % 360);
+      renderLiveFields();
+    }
     refreshEditorHistory(true);
     refreshFrequencyOptions(false, { hz: hz, slot: context.frequencySlot || null });
     clearCoreFieldError(regBearEl);

@@ -98,7 +98,8 @@
     return { min, max, fraction: db => max === min ? 0.5 : (db - min) / (max - min) };
   }
 
-  function mount(panel) {
+  function mount(panel, options = {}) {
+    const liveDisplay = options.live === true;
     const node = key => panel.querySelector(`[data-direction-${key}]`);
     const start = node("start"), refine = node("refine"), alternate = node("refine-alternative"), direct = node("direct"), reset = node("reset");
     const finish = node("finish"), report = node("report");
@@ -113,6 +114,9 @@
 
     const history = [];
     let source = null, run = null, coarse = null, fine = null;
+    // 각 방향의 최근 감지만 보관한다. 다른 방향의 신호로 길이가 바뀌지 않는다.
+    const LIVE_FADE_MS = 4000, LIVE_MIN_DB = -90, LIVE_MAX_DB = -20, LIVE_DIRECTION_STEP = 2;
+    let liveSignals = new Map(), liveLastPulse = null, liveTimer = null;
     let viewActive = false, listening = false, request = 0, timeout, tiltedAt = null;
     let lastAbsoluteSample = -Infinity;
     let camera, fusion, cameraEnabled = false, cameraPending = false, cameraEpoch = 0, lastCompass = null;
@@ -139,6 +143,11 @@
     };
 
     function syncButtons() {
+      if (liveDisplay) {
+        start.hidden = refine.hidden = alternate.hidden = direct.hidden = finish.hidden = true;
+        reset.hidden = true;
+        return;
+      }
       start.disabled = refine.disabled = alternate.disabled = direct.disabled = !viewActive || !source || !!run || cameraPending || arPending;
       start.hidden = direct.hidden = !!run;
       start.textContent = coarse ? "360° 다시 탐색" : "360° 탐색 시작";
@@ -160,7 +169,7 @@
     function setHeading(angle) {
       node("rotate").setAttribute("transform", dial.rotation(-(angle ?? 0)));
       node("heading").textContent = angle == null ? "—°" : displayAngle(angle);
-      node("caption").textContent = "안테나 방향";
+      node("caption").textContent = "기기 방향";
       node("index").toggleAttribute("hidden", angle == null);
       const target = run ? null : activePeak();
       const guidance = node("target-guide");
@@ -209,6 +218,26 @@
       }).join("") : "";
       node("marker").innerHTML = [marker, alternative].filter(Number.isFinite).map(angle =>
         `<path class="sdr-direction-peak" d="M66 -65 L61 -56 H71 Z" transform="${dial.rotation(angle)}"/>`).join("");
+    }
+
+    function clearLiveSignals() {
+      if (liveTimer !== null) root.clearTimeout(liveTimer);
+      liveTimer = null;
+      liveSignals.clear();
+      node('chart').innerHTML = '';
+    }
+
+    function renderLiveSignals() {
+      const time = now();
+      for (const [index, signal] of liveSignals) if (time - signal.time >= LIVE_FADE_MS) liveSignals.delete(index);
+      node('chart').innerHTML = [...liveSignals].map(([index, signal]) => {
+        const opacity = Math.max(0, 1 - Math.max(0, time - signal.time) / LIVE_FADE_MS);
+        const strength = Math.max(0, Math.min(1, (signal.db - LIVE_MIN_DB) / (LIVE_MAX_DB - LIVE_MIN_DB)));
+        const angle = index * LIVE_DIRECTION_STEP, radius = 106 + (8 + 38 * strength) * opacity;
+        return `<path class="sdr-direction-ray sdr-direction-live-ray" opacity="${opacity.toFixed(2)}" d="M${polarPoint(angle, 106)} L${polarPoint(angle, radius)}"/>`;
+      }).join('');
+      setMessage(liveSignals.size ? '신호 감지 중' : '신호 대기 중');
+      if (liveSignals.size && viewActive) liveTimer = root.setTimeout(() => { liveTimer = null; renderLiveSignals(); }, 160);
     }
 
     function detachHeading() {
@@ -459,7 +488,10 @@
         return;
       }
       const screenAngle = screenRotation();
-      const angle = bearing(event, screenAngle);
+      const rawAngle = bearing(event, screenAngle);
+      const sharedCompass = root.BearReceiverCompass;
+      const angle = sharedCompass ? sharedCompass.heading() : rawAngle;
+      if (rawAngle === null) return;
       if (angle === null) return;
       const time = now();
       if (event.type === "deviceorientationabsolute") lastAbsoluteSample = time;
@@ -597,6 +629,12 @@
     alternate.addEventListener("click", () => begin(FINE, false, true));
     direct.addEventListener("click", () => begin(FINE, true));
     reset.addEventListener("click", () => {
+      if (liveDisplay) {
+        clearLiveSignals(); liveLastPulse = null;
+        setMessage(source ? '수신 신호 대기 중' : '수신을 시작하면 방향별 신호가 표시됩니다.');
+        syncButtons();
+        return;
+      }
       coarse = fine = null;
       stop("측정값을 초기화했어요.");
     });
@@ -614,6 +652,22 @@
         const wasActive = viewActive;
         source = nextSource;
         viewActive = active;
+        if (liveDisplay) {
+          if (previousSource !== source) {
+            clearLiveSignals(); liveLastPulse = null;
+          }
+          if (active && !listening) attachHeading();
+          if (!active) {
+            clearLiveSignals(); liveLastPulse = null;
+            if (listening) detachHeading();
+          }
+          if (active && (!wasActive || previousSource !== source)) {
+            setHeading(history.at(-1)?.angle);
+            setMessage(source ? '수신 신호 대기 중' : '수신을 시작하면 방향별 신호가 표시됩니다.');
+          }
+          syncButtons();
+          return;
+        }
         if (waitingForAr && (!active || previousSource !== source)) stop("수신 상태가 바뀌어 시작 대기를 취소했어요.");
         if ((!active || (run && run.source !== source)) && run) stop("수신 상태가 바뀌어 측정을 중단했어요.");
         if (!active && listening) detachHeading();
@@ -643,6 +697,27 @@
         // The native capture timestamp stays fixed even when publication or the WebView is late.
         const wallNow = (root.Date ?? Date).now();
         const age = Number.isFinite(wallTime) ? wallNow - wallTime : fallbackAge;
+        if (liveDisplay) {
+          if (!viewActive || !source || pulseSource !== source || !Number.isFinite(pulse) ||
+              (liveLastPulse !== null && pulse <= liveLastPulse) || !Number.isFinite(age) || age < 0 || age > 2000 ||
+              !Number.isFinite(db) || !Number.isFinite(tone)) return;
+          const eventTime = now() - age;
+          let angle = headingAt(history, eventTime);
+          // 가만히 있는 Android 기기는 방향 이벤트를 멈출 수 있다. 화면이 회전하지 않았고
+          // 수평 상태라면 마지막으로 확인한 방향을 사용한다.
+          const latest = history.at(-1);
+          const held = angle === null && latest && latest.time <= eventTime &&
+            latest.screenAngle === screenRotation() && lastCompass?.level;
+          if (held) angle = latest.angle;
+          if (angle === null) return;
+          liveLastPulse = pulse;
+          liveSignals.set(sector(angle, LIVE_DIRECTION_STEP), { db, time: now() });
+          if (liveTimer !== null) root.clearTimeout(liveTimer);
+          liveTimer = null;
+          renderLiveSignals();
+          syncButtons();
+          return;
+        }
         if (!run || pulseSource !== run.source || !Number.isFinite(pulse) || (run.lastPulse !== null && pulse <= run.lastPulse) ||
             !Number.isFinite(age) || age < 0 || age > 2000 || !Number.isFinite(db) || !Number.isFinite(tone)) return;
         const time = now() - age;

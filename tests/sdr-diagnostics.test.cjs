@@ -75,6 +75,7 @@ test('USB reception moves to the monitor stage without repeatedly scrolling',asy
   assert.equal(ui.dialog.dataset.receiverStage,'setup');
   await ui.dialog.querySelector('[data-sdr-stage="monitor"]').click();
   assert.equal(ui.dialog.dataset.receiverStage,'monitor');
+  assert.equal(ui.dialog.querySelector('[data-direction-panel]').hidden,false);
 });
 
 test('local web design preview exposes USB stages without connecting hardware',async()=>{
@@ -101,7 +102,7 @@ test('design preview is unavailable on remote web and Android',()=>{
   assert.equal(setup(true,'injected',false,null,null,null,null,'localhost').dialog.querySelector('[data-design-preview]').hidden,true);
 });
 
-test('direction stage combines live USB and Bluetooth pulse values with the active receiver', async () => {
+test('monitor combines live USB and Bluetooth pulse values with the active receiver', async () => {
   let receiver, selected = false, audioActive = false;
   const updates = [], pulses = [];
   const ui = setup(true, 'injected', false, null, null, (_dialog, options) => {
@@ -115,30 +116,28 @@ test('direction stage combines live USB and Bluetooth pulse values with the acti
   ui.device.hasPermission = true;
   await ui.trigger.click();
   const direction = ui.dialog.querySelector('[data-sdr-stage="direction"]');
-  assert.equal(direction.hidden, false);
+  assert.equal(direction.hidden, true);
   assert.equal(direction.disabled, true);
   await ui.button().click();
-  await direction.click();
-  assert.equal(ui.dialog.dataset.receiverStage, 'direction');
-  assert.deepEqual(updates.at(-1), [true, null, 'usb']);
   ui.state.receptionState = 'receiving';
   ui.state.cwPulseWallTimeMs = 10000;
   ui.state.reception = {mode:'cw', listenFrequencyHz:148241000, cwPulseTimeMs:500, cwDetectionAgeMs:125,
     cwDirectionDbfs:-54, cwCandidateOffsetHz:15};
   ui.emit();
+  assert.equal(ui.dialog.dataset.receiverStage, 'monitor');
   assert.deepEqual(updates.at(-1), [true, 'usb:148241000', 'usb']);
   assert.deepEqual(pulses.at(-1), ['usb:148241000', 500, 125, -54, 15, 10000]);
 
   selected = audioActive = true;
   receiver.onChange();
-  await direction.click();
+  await ui.dialog.querySelector('[data-sdr-stage="monitor"]').click();
   receiver.onAudioFrame({cwPulseTimeMs:600, cwDetectionAgeMs:100, cwDirectionDbfs:-37, cwToneHz:700, cwPulseWallTimeMs:20000});
   assert.deepEqual(updates.at(-1), [true, 'bluetooth:148241000:CW', 'bluetooth']);
   assert.deepEqual(pulses.at(-1), ['bluetooth:148241000:CW', 600, 100, -37, 700, 20000]);
   audioActive = false;
   receiver.onAudioFrame({state:'error'});
   assert.deepEqual(updates.at(-1), [true, null, 'bluetooth']);
-  assert.equal(ui.dialog.dataset.receiverStage, 'direction');
+  assert.equal(ui.dialog.dataset.receiverStage, 'monitor');
 });
 
 test('header disconnect is available from the USB monitor and hides when the receiver disconnects',async()=>{

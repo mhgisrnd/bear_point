@@ -4191,6 +4191,21 @@
     }
   }
 
+  // 수신 화면과 관측점 등록이 같은 보정·필터를 거친 방향을 사용한다.
+  let receiverCompassStart = null, receiverCompassWanted = false;
+  window.BearReceiverCompass = {
+    start() {
+      receiverCompassWanted = true;
+      if (!receiverCompassStart) receiverCompassStart = startCompass().finally(() => {
+        receiverCompassStart = null;
+        if (!receiverCompassWanted && !isMyVisible && watchId === null && !myLocationStarting) stopCompass();
+      });
+      return receiverCompassStart;
+    },
+    heading: () => compassEnabled && Number.isFinite(lastSensorHeadingDeg) ? lastHeadingDeg : null,
+    release() { receiverCompassWanted = false; if (!isMyVisible && watchId === null && !myLocationStarting) stopCompass(); }
+  };
+
   function getObservationLabelFromData(obsData) {
     if (!obsData) return "관측점";
     const place = String(obsData.place || "").trim();
@@ -5839,7 +5854,7 @@
     }
 
     // A failed orientation sensor must not prevent acquiring a GPS position.
-    void startCompass().then(function () {
+    void (receiverCompassStart || startCompass()).then(function () {
       if (generation !== myLocationGeneration && !myLocationStarting && watchId === null) stopCompass();
     }).catch(function (error) { console.warn("나침반 시작 실패:", error); });
     if (locateBtnEl) {
@@ -8333,7 +8348,11 @@
 
   function openObservationRegistration(sdrContext, onCancel) {
       if (!obsRegisterModule) return false;
-      if (sdrContext && obsRegisterModule.isOpen()) return obsRegisterModule.openFromSdr(sdrContext, onCancel);
+      if (sdrContext && obsRegisterModule.isOpen()) {
+        const opened = obsRegisterModule.openFromSdr(sdrContext, onCancel);
+        if (opened && sdrContext.useLiveDirection && !isMyVisible && watchId === null && !myLocationStarting) void startMyLocationTracking();
+        return opened;
+      }
       if (controlsManager && typeof controlsManager.deactivateMeasure === "function") {
         controlsManager.deactivateMeasure("menu");
       }
@@ -8350,6 +8369,7 @@
       if (obsListModule && typeof obsListModule.hidePanel === "function") obsListModule.hidePanel();
       if (sdrContext) {
         const opened = obsRegisterModule.openFromSdr(sdrContext, onCancel);
+        if (opened && sdrContext.useLiveDirection && !isMyVisible && watchId === null && !myLocationStarting) void startMyLocationTracking();
         scheduleObservationEditorReveal();
         return opened;
       }
