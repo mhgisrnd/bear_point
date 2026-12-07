@@ -92,11 +92,13 @@
           <figure class="sdr-spectrum">
             <figcaption>오디오 스펙트럼</figcaption>
             <canvas data-bt-audio-spectrum role="img" aria-label="오디오 입력 대기"></canvas>
-            <p data-bt-audio-peak class="sdr-note">USB 오디오가 연결되면 주파수별 피크가 표시됩니다.</p>
           </figure>
           <p data-bt-audio-silent class="sdr-message sdr-workflow-error" role="alert" hidden>오디오 신호 없음 · 잡음도 들어오지 않습니다. IH389 전원·R30 연결, 3.5mm 잭, R30 스퀠치 열림을 확인하세요.</p>
-          <p data-bt-audio-level class="sdr-note" hidden></p>
-          <p data-bt-audio-tone class="sdr-note" role="status" hidden></p>
+          <div class="sdr-bt-audio-readings">
+            <p data-bt-audio-peak class="sdr-note">USB 오디오가 연결되면 주파수별 피크가 표시됩니다.</p>
+            <p data-bt-audio-level class="sdr-note" hidden></p>
+            <p data-bt-audio-tone class="sdr-note" role="status" hidden></p>
+          </div>
         </div>
         </div>
       <div class="sdr-diagnostics-pane">
@@ -728,7 +730,7 @@
       if (!validReading() || draftFrequency || draftMode || testing() || frequencyControls.editing()) throw new Error("수신기의 적용 주파수와 현재 수신을 확인하세요.");
       if (typeof root.BearSdrRegistration?.open !== "function") throw new Error("관측점 등록 화면을 준비하지 못했습니다.");
       const context = { bearCode: target?.code || "", frequencyHz: snapshot.measurement.frequencyHz, frequencySlot: target?.slot || null, receiver: "IC-R30", mode: snapshot.measurement.mode, useLiveDirection: !!options.useLiveDirection, liveHeading: root.BearReceiverCompass?.heading() ?? null };
-      const back = () => { if (!dialog.open) dialog.showModal(); render(); syncAudio(); };
+      const back = () => { options.updateViewport?.(); if (!dialog.open) dialog.showModal(); render(); syncAudio(); };
       dialog.close();
       try {
         if (root.BearSdrRegistration.open(context, back) === false) throw new Error("관측점 저장 또는 수정을 완료한 뒤 다시 시도해주세요.");

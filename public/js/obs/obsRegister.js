@@ -59,6 +59,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
   var regTeamSelectEl = document.getElementById("reg-team-select");
   var regCoordEl = document.getElementById("reg-coord");
   var regHeadingEl = document.getElementById("reg-heading");
+  var headingTiltNoticeEl = document.getElementById("reg-heading-tilt-notice");
+  var latestHeadingTilted = false;
   var regBearEl = document.getElementById("reg-bear");
   var regFrequencyEl = document.getElementById("reg-frequency");
   var historyButtonEl = document.getElementById("btn-register-history");
@@ -1371,6 +1373,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
     if (!payload) return;
     var hasGpsActiveFlag = Object.prototype.hasOwnProperty.call(payload, "isGpsActive");
     var nextGpsActive = hasGpsActiveFlag ? !!payload.isGpsActive : latestLive.isGpsActive;
+    if (Object.prototype.hasOwnProperty.call(payload, "tilted")) latestHeadingTilted = payload.tilted === true;
+    if (headingTiltNoticeEl) headingTiltNoticeEl.hidden = !nextGpsActive || !latestHeadingTilted;
     var hasLatValue = Object.prototype.hasOwnProperty.call(payload, "lat") && payload.lat !== null && payload.lat !== "";
     var hasLngValue = Object.prototype.hasOwnProperty.call(payload, "lng") && payload.lng !== null && payload.lng !== "";
     var hasHeadingValue = Object.prototype.hasOwnProperty.call(payload, "heading") && payload.heading !== null && payload.heading !== "";

@@ -146,6 +146,22 @@ test('stationary direction keeps responding to new pulses and fades down after t
   assert.equal(fixture.node('chart').innerHTML, '');
 });
 
+test('live mode warns about tilt but keeps displaying direction and detected signal', () => {
+  const fixture = scanFixture({}, { live: true });
+  fixture.scan.update(true, 'usb:148241000', 'usb');
+  fixture.emit(90, 30);
+  assert.equal(fixture.node('heading').textContent, '90°');
+  assert.equal(fixture.node('feedback').hidden, true);
+  assert.match(fixture.node('status').textContent, /기울어져/);
+  fixture.scan.push('usb:148241000', 1, 0, -40, 700);
+  assert.match(fixture.node('chart').innerHTML, /sdr-direction-live-ray/);
+  assert.match(fixture.node('status').textContent, /기울어져/);
+  fixture.setTime(1100);
+  fixture.emit(90, 0);
+  assert.equal(fixture.node('feedback').hidden, true);
+  assert.equal(fixture.node('status').textContent, '신호 감지 중');
+});
+
 test('AR uses the compass once and follows the ARCore rotation thereafter', async () => {
   let pose, closed = 0;
   const plugin = {
@@ -340,11 +356,13 @@ test('a sweep warns about fast rotation, missing pulses and persistent tilt', as
   assert.match(node('feedback').textContent, /신호를 기록/);
   setTime(6800);
   emit(22, 28);
-  assert.match(node('feedback').textContent, /수평/);
+  assert.match(node('feedback').textContent, /기울어져/);
+  assert.equal(node('heading').textContent, '22°');
   setTime(7900);
   emit(28, 30);
-  assert.match(node('status').textContent, /기기가 기울어 측정을 중단/);
-  assert.equal(node('start').disabled, false);
+  assert.match(node('feedback').textContent, /기울어져/);
+  assert.equal(node('heading').textContent, '28°');
+  assert.equal(node('start').disabled, true);
 });
 
 test('the live heading at Start counts when the first post-start sensor update arrives after rotation has begun', async () => {

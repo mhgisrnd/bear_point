@@ -68,6 +68,7 @@
 :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-coordinate-label { width: 70px; }
 :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-heading-wrap { flex-direction: row; align-items: center; }
 :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-heading-field { gap: 3px; }
+:root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-heading-tilt-notice { padding-inline-start:76px; }
 @container observation-editor (min-width: 560px) {
   :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-identity-team { flex: 0 0 110px; width: 110px; }
   :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-row.obs-reg-coordinate-row { grid-template-columns: 48px minmax(0, 1fr) auto; }

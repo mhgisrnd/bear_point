@@ -322,7 +322,7 @@
 .sdr-direction-visual { margin: 0; text-align: center; }
 .sdr-direction-dial { display: block; width: min(100%, 326px); height: auto; margin-inline: auto; }
 .sdr-direction-face { fill: #f8fafc; stroke: #a5bfca; stroke-width: 1; }
-.sdr-direction-guide { fill: none; stroke: #dce6eb; stroke-dasharray: 1.5 4; }
+.sdr-direction-guide { fill: none; stroke: #9ab0bb; stroke-dasharray: 1.5 4; }
 .sdr-direction-visited { stroke: #22867d; stroke-width: 3; stroke-linecap: round; }
 .sdr-direction-range { fill: none; stroke: #c9e5e8; stroke-width: 8; stroke-linecap: round; }
 .sdr-direction-ray { stroke: #22867d; stroke-width: 3; stroke-linecap: round; }
@@ -366,6 +366,9 @@
 .sdr-bt-volume output { text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 .sdr-bt-volume-status { margin: 4px 0 0; overflow-wrap: anywhere; }
 .sdr-bt-audio { min-width: 0; margin: 0; background: #f4f9fa; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-bt-audio-readings { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 10px; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-bt-audio-readings > .sdr-note:not([hidden]) { margin:4px 0 0; font-size:10px; }
+.sdr-dialog[data-receiver-stage="monitor"] .sdr-bt-audio-readings > [data-bt-audio-tone]:not([hidden]) { flex-basis:100%; }
 .sdr-bt-audio .sdr-audio-head { flex-wrap: wrap; gap: 6px 10px; }
 .sdr-bt-audio .sdr-audio-head > .sdr-listening-controls:not([hidden]) { display: flex; flex: 0 1 auto; align-items: center; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
 .sdr-listening-controls label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
@@ -832,7 +835,26 @@
 .sdr-design-preview-notice { margin:0; padding:8px 16px; background:#fff5db; color:#704900; font-size:12px; line-height:1.45; }
 .sdr-design-preview-notice[hidden] { display:none; }
 @media (min-width:720px) and (orientation:landscape) {
-  .sdr-dialog[data-receiver-stage="monitor"]:not([data-search-compact="true"]) .sdr-body { grid-template-areas:"error error" "signal tuning" "signal direction" "diagnostics diagnostics"; }
+  .sdr-dialog[data-receiver-stage="monitor"]:not([data-search-compact="true"]) .sdr-body { grid-template-areas:"error error" "signal tuning" "signal direction" "diagnostics diagnostics"; grid-template-rows:auto max-content auto auto; }
+  .sdr-dialog[data-receiver-stage="monitor"]:not([data-search-compact="true"]) .sdr-tuning-pane { padding:8px; margin-bottom:6px; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction:not([hidden]) { padding:8px; margin-bottom:6px; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction h3 { margin-bottom:2px; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-dial { width:min(100%, 185px, 30dvh); }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-actions { margin:0; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction p { margin:2px 0 4px; }
+  .sdr-dialog[data-receiver-stage="monitor"] [data-bt-tuning] { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:2px 8px; }
+  .sdr-dialog[data-receiver-stage="monitor"] [data-bt-tuning] > fieldset { grid-column:1 / -1; min-width:0; }
+  .sdr-dialog[data-receiver-stage="monitor"] [data-bt-volume-settings] { min-width:0; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-bt-volume { grid-template-columns:minmax(0, 1fr) 40px 2ch 40px; gap:4px; margin:0; }
+  .sdr-dialog[data-receiver-stage="monitor"] :is(.sdr-bt-volume button, [data-bt-frequency-edit], [data-frequency-edit]) { min-height:40px; }
+  .sdr-dialog[data-receiver-stage="monitor"] [data-bt-advanced-settings] { margin:0; padding:0; border:0; }
+  .sdr-dialog[data-receiver-stage="monitor"] [data-bt-advanced-settings][open] { grid-column:1 / -1; }
+  .sdr-dialog[data-receiver-stage="monitor"] [data-bt-advanced-settings] > summary { min-height:40px; white-space:nowrap; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction:not([hidden]) { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 185px); grid-template-areas:"title dial" "status dial"; align-self:stretch; align-content:center; align-items:center; margin-bottom:12px; column-gap:6px; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction > h3 { grid-area:title; align-self:end; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-layout { display:contents; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-visual { grid-area:dial; min-width:0; }
+  .sdr-dialog[data-receiver-stage="monitor"] .sdr-direction-content { grid-area:status; align-self:start; min-width:0; }
 }
 @media (min-width:600px) and (orientation:portrait) {
   .sdr-dialog[data-receiver-stage="monitor"]:not([data-search-compact="true"]) .sdr-body { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"error error" "signal signal" "tuning direction" "diagnostics diagnostics"; gap:0 10px; }

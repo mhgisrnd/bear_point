@@ -173,7 +173,7 @@
       node("index").toggleAttribute("hidden", angle == null);
       const target = run ? null : activePeak();
       const guidance = node("target-guide");
-      guidance.hidden = angle == null || !target || !source || tiltedAt !== null;
+      guidance.hidden = angle == null || !target || !source;
       const overlay = node("ar-target");
       overlay.hidden = !arActive || guidance.hidden || !arTracking;
       if (guidance.hidden) return;
@@ -236,7 +236,7 @@
         const angle = index * LIVE_DIRECTION_STEP, radius = 106 + (8 + 38 * strength) * opacity;
         return `<path class="sdr-direction-ray sdr-direction-live-ray" opacity="${opacity.toFixed(2)}" d="M${polarPoint(angle, 106)} L${polarPoint(angle, radius)}"/>`;
       }).join('');
-      setMessage(liveSignals.size ? '신호 감지 중' : '신호 대기 중');
+      setMessage(tiltedAt !== null ? '기기가 기울어져 방향각에 오차가 있을 수 있습니다.' : liveSignals.size ? '신호 감지 중' : '신호 대기 중');
       if (liveSignals.size && viewActive) liveTimer = root.setTimeout(() => { liveTimer = null; renderLiveSignals(); }, 160);
     }
 
@@ -501,16 +501,17 @@
       const corrected = fusion ? fusion.compass(angle, time, lastCompass.level) : angle;
       if (!lastCompass.level) {
         tiltedAt ??= time;
-        history.length = 0;
-        setHeading(null);
-        if (run?.completedAt === null && time - tiltedAt >= 1000) stop("기기가 기울어 측정을 중단했어요. 화면을 수평으로 들고 다시 시작하세요.");
-        setFeedback("화면을 수평으로 들어 주세요.", true);
+        if (corrected !== null) recordHeading(corrected, time, screenAngle);
+        if (liveDisplay) setMessage("기기가 기울어져 방향각에 오차가 있을 수 있습니다.");
+        else setFeedback("기기가 기울어져 방향각에 오차가 있을 수 있습니다.", true);
         return;
       }
       if (tiltedAt !== null) {
         tiltedAt = null;
-        setFeedback();
+        if (liveDisplay) setMessage(liveSignals.size ? '신호 감지 중' : '신호 대기 중');
+        else setFeedback();
       }
+      if (liveDisplay) setFeedback();
       if (corrected !== null) recordHeading(corrected, time, screenAngle);
     }
 
@@ -704,10 +705,10 @@
           const eventTime = now() - age;
           let angle = headingAt(history, eventTime);
           // 가만히 있는 Android 기기는 방향 이벤트를 멈출 수 있다. 화면이 회전하지 않았고
-          // 수평 상태라면 마지막으로 확인한 방향을 사용한다.
+          // 화면 회전이 없으면 마지막으로 확인한 방향을 사용한다.
           const latest = history.at(-1);
           const held = angle === null && latest && latest.time <= eventTime &&
-            latest.screenAngle === screenRotation() && lastCompass?.level;
+            latest.screenAngle === screenRotation() && !!lastCompass;
           if (held) angle = latest.angle;
           if (angle === null) return;
           liveLastPulse = pulse;

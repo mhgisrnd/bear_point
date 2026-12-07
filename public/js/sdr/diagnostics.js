@@ -1132,6 +1132,7 @@
     if (dialog.open) return;
     dialog.querySelector("[data-advanced-settings]").open = false;
     if (typeof window.__bpResetBackExit === "function") window.__bpResetBackExit();
+    updateDialogViewport();
     dialog.showModal();
     bluetooth?.onOpen();
     if (!catalogLoaded) void loadAnimals();
@@ -1238,6 +1239,7 @@
     if (attempt !== connectionAttempt || !dialog.open || current?.state !== "connected") return;
     const returnToReceiver = () => {
       if (dialog.open) return;
+      updateDialogViewport();
       dialog.showModal();
       if (current) render(current);
       void refresh().catch(error => { message.textContent = error.message || String(error); });
@@ -1330,6 +1332,7 @@
   bluetooth = window.BearIcR30?.mount(dialog, {
     designPreview: () => designPreview,
     useLiveDirection: true,
+    updateViewport: updateDialogViewport,
     usbLocked: () => busy || (plugin && !current) || ["connected", "permissionPending"].includes(current?.state),
     favorites: {
       has: code => favoriteCodes.has(favoriteCode(code)),

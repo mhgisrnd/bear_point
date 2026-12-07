@@ -64,7 +64,7 @@ function setup(native = true, selectionApi = null) {
   const dialog = new Element(); dialog.open = true;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; };
-  let usbLocked = false, listener, registered, returned, registrationResult = true;
+  let usbLocked = false, listener, registered, returned, registrationResult = true, viewportUpdates = 0;
   let state = { state: 'idle', error: '', measurement: null };
   const calls = [];
   const records = [{ id: 'first.csv', createdAt: 1794278036120, bytes: 1000 }];
@@ -117,6 +117,7 @@ function setup(native = true, selectionApi = null) {
   let monitorTransitions = 0;
   const controller = window.BearIcR30.mount(dialog, {
     usbLocked: () => usbLocked, onChange() {}, onTuned: () => { monitorTransitions++; },
+    updateViewport: () => { assert.equal(dialog.open, false); viewportUpdates++; },
     favorites: {
       has: code => favorites.has(code), revision: () => revision,
       only: () => favoritesOnly,
@@ -143,7 +144,7 @@ function setup(native = true, selectionApi = null) {
     setFavoritesOnly(value) { favoritesOnly = value; controller.refreshFavorites(); },
     favoritesOnly: () => favoritesOnly,
     setUsbLocked(value, active = false) { usbLocked = value; controller.updateUsb(active); },
-    registration: () => registered, back: () => returned?.(),
+    registration: () => registered, back: () => returned?.(), viewportUpdates: () => viewportUpdates,
     setRegistrationResult(value) { registrationResult = value; } };
 }
 
@@ -497,7 +498,7 @@ test('selecting an animal tunes with ACK/readback before registration and reuses
   assert.equal(ui.registration().receiver, 'IC-R30');
   assert.equal(ui.registration().mode, 'CW');
   assert.equal(ui.dialog.open, false);
-  ui.back(); assert.equal(ui.dialog.open, true);
+  ui.back(); assert.equal(ui.dialog.open, true); assert.equal(ui.viewportUpdates(), 1);
 });
 test('Bluetooth reconnect restores only the previously chosen matching slot for registration', async () => {
   const memory=new Map(),root={localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}};

@@ -21,7 +21,8 @@ body.bp-map-dock #register-box .obs-reg-team-badge .obs-reg-identity-team-input 
 :root[data-display-size="large"] body.bp-map-dock #register-box .obs-reg-identity .obs-reg-identity-owner { font-size: var(--bp-large-text); }
 body.bp-map-dock #register-box .obs-reg-heading-row { order: 1; }
 body.bp-map-dock #register-box .obs-reg-coordinate-row { order: 2; }
-body.bp-map-dock #register-box .obs-reg-extra { order: 3; grid-column:1 / -1; }
+body.bp-map-dock #register-box .obs-reg-heading-tilt-notice { order:3; grid-column:1 / -1; }
+body.bp-map-dock #register-box .obs-reg-extra { order:4; grid-column:1 / -1; }
 body.bp-map-dock #register-box .obs-reg-row { min-width:0; }
 body.bp-map-dock #register-box .obs-reg-heading-field { min-width:0; }
 body.bp-map-dock #register-box .obs-reg-input { border-color:#cbd9e8; background:#fff; }

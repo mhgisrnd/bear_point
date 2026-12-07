@@ -3966,6 +3966,7 @@
     return headingSmoothed;
   }
 
+  let compassTilted = false;
   function setHeading(deg) {
     if (!Number.isFinite(deg)) return;
 
@@ -3984,6 +3985,7 @@
     if (obsRegisterModule) {
       obsRegisterModule.updateLiveData({
         heading: deg,
+        tilted: compassTilted,
         timestamp: lastGpsTimestamp || Date.now(),
         isGpsActive: isMyVisible || watchId !== null
       });
@@ -4115,6 +4117,8 @@
       if (document.hidden) return;
       const heading = computeHeadingFromEvent(event, screenAngle);
       if (!Number.isFinite(heading)) return;
+      compassTilted = Number.isFinite(event.beta) && Number.isFinite(event.gamma) &&
+        (Math.abs(event.beta) >= 23 || Math.abs(event.gamma) >= 23);
 
       if (lastScreenAngle !== null && screenAngle !== lastScreenAngle) {
         headingSmoothed = null;
@@ -4179,6 +4183,7 @@
     compassEnabled = false;
     compassEventName = null;
     headingSmoothed = null;
+    compassTilted = false;
     lastAbsoluteSampleTs = 0;
     lastSensorHeadingDeg = null;
 

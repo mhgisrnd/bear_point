@@ -137,6 +137,10 @@
 /* Observation details use full-width label/value rows instead of small tiles. */
 .map-detail-popup { flex-direction: column; }
 .obs-reg-heading-field { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.obs-reg-heading-tilt-notice { box-sizing:border-box; margin:0; padding-inline-start:68px; color:#a46013; font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+.obs-reg-heading-tilt-notice[hidden] { display:block; visibility:hidden; }
+@media (max-width:899px) { .obs-reg-heading-tilt-notice { padding-inline-start:67px; } }
+@media (max-width:360px) { .obs-reg-heading-tilt-notice { padding-inline-start:0; } }
 .obs-reg-row.obs-reg-heading-row { align-items:flex-start; }
 .obs-reg-heading-row > .obs-reg-label { padding-top:6px; }
 .map-detail-popup-content { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
