@@ -6445,7 +6445,7 @@
       if (btnBearsRefresh) btnBearsRefresh.disabled = false;
     }
   }
-  if (btnBearsRefresh) btnBearsRefresh.addEventListener("click", () => refreshUnifiedBearList({ retry: false }));
+  if (btnBearsRefresh) btnBearsRefresh.addEventListener("click", () => refreshUnifiedBearList({ retry: true }));
   function refreshVisibleBearList(forceRetry = false) {
     if (document.hidden || navigator.onLine === false) return;
     const retry = forceRetry || Date.now() - lastBearRetry >= 30000;
@@ -7666,7 +7666,7 @@
         return;
       }
       const script = document.createElement("script");
-      script.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      script.src = "js/vendor/xlsx.full.min.js";
       script.onload = function () {
         if (typeof XLSX !== "undefined") {
           resolve(XLSX);

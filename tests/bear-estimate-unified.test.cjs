@@ -192,7 +192,7 @@ test('reconnect refreshes the list before sending only explicitly queued estimat
   const calls = [];
   const context = vm.createContext({
     currentBearEstimateItems: rows, pendingBearUploads: new Set(), pendingBearDeletions: new Set(['deleting']),
-    remoteSharedEstimateIds: new Set(), navigator: {onLine:false}, btnBearsRefresh:null,
+    remoteSharedEstimateIds: new Set(), navigator: {onLine:false}, btnBearsRefresh:{addEventListener(_, fn){this.click=fn;}},
     console, repaintUnifiedBearList(){}, refreshBearEstimatePanel:async()=>{},
     markBearEstimatesShared:async ids=>{ rows.find(row=>row.id===ids[0]).shared_at='now'; },
     realtimeListModule:{
@@ -209,7 +209,9 @@ test('reconnect refreshes the list before sending only explicitly queued estimat
   context.navigator.onLine = true;
   await context.refreshUnifiedBearList({silent:true,retry:false});
   assert.deepEqual(calls, ['refresh']);
-  await context.refreshUnifiedBearList({silent:true});
+  const buttonStart=source.indexOf('  if (btnBearsRefresh) btnBearsRefresh.addEventListener', refresh);
+  vm.runInContext(source.slice(buttonStart, source.indexOf('  function refreshVisibleBearList', buttonStart)), context);
+  await context.btnBearsRefresh.click();
   assert.deepEqual(calls, ['refresh', 'refresh', 'queued']);
   assert.equal(context.pendingBearUploads.size, 0);
 });
