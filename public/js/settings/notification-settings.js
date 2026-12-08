@@ -4,6 +4,7 @@
     const toggle = panel.querySelector('.app-settings-notification-enabled');
     const message = panel.querySelector('.app-settings-notification-message');
     const system = panel.querySelector('.app-settings-notification-system');
+    const sound = panel.querySelector('.app-settings-notification-sound');
     const stateLabel = panel.querySelector('.app-notification-state');
     const native = !!root.Capacitor?.isNativePlatform?.();
     const plugin = native ? root.Capacitor.Plugins?.BearPush : null;
@@ -18,6 +19,8 @@
       }
       system.hidden = !supported || state?.permissionGranted !== false;
       system.disabled = busy;
+      sound.hidden = !supported || !state?.soundSettingsAvailable || !plugin.openNotificationSoundSettings;
+      sound.disabled = busy;
     }
     async function refresh() {
       if (!supported || busy) return;
@@ -85,6 +88,14 @@
           await register();
         }
       }
+      catch (error) { errorMessage = error.message; }
+      finally { busy = false; await refresh(); if (errorMessage) message.textContent = errorMessage; }
+    });
+    sound.addEventListener('click', async () => {
+      if (busy || sound.hidden) return;
+      busy = true; paint();
+      let errorMessage;
+      try { await plugin.openNotificationSoundSettings(); }
       catch (error) { errorMessage = error.message; }
       finally { busy = false; await refresh(); if (errorMessage) message.textContent = errorMessage; }
     });

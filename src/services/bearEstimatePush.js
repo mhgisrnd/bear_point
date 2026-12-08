@@ -4,7 +4,6 @@ const { pgQuery, pgTransaction } = require("../db/postgres");
 
 const appCheckIssuer = "https://firebaseappcheck.googleapis.com/";
 const appCheckKeys = createRemoteJWKSet(new URL(appCheckIssuer + "v1/jwks"));
-const channelId = "bear_tracking_updates";
 const installationPattern = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const tokenPattern = /^[\w:-]{20,4096}$/;
 
@@ -157,7 +156,12 @@ function startPushWorker() {
             token: row.token,
             notification: { title: row.title, body: row.body },
             data: { bear_estimate_server_id: String(row.estimate_id) },
-            android: { ttl: "3600s", notification: { channel_id: channelId, tag: `bear-estimate-${row.estimate_id}`, visibility: "PRIVATE" } },
+            android: {
+              ttl: "3600s",
+              // Each app version declares its channel in the manifest. The sound field serves pre-Android 8.
+              // Let the app's Firebase service initialize the channel before displaying the notification.
+              notification: { sound: "bearpoint_push", proxy: "DENY", tag: `bear-estimate-${row.estimate_id}`, visibility: "PRIVATE" },
+            },
           } },
         });
       }

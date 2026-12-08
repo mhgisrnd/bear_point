@@ -11,7 +11,7 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 public class MainActivity extends BridgeActivity {
 	private static final String TAG = "BearPointMain";
 	private static final long LAUNCH_SPLASH_MIN_DURATION_MS = 1500L;
-	static final String WEB_ASSET_REVISION = "1.0.4-ui223";
+	static final String WEB_ASSET_REVISION = "1.0.4-ui224";
 
 	@Override
 	protected void load() {
@@ -30,6 +30,7 @@ public class MainActivity extends BridgeActivity {
 	public void onCreate(Bundle savedInstanceState) {
 		Log.d(TAG, "onCreate start");
 		if (!FirebaseApp.getApps(this).isEmpty()) {
+			BearMessagingService.createChannel(this);
 			FirebaseAppCheck.getInstance().installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance());
 		}
 		registerPlugin(NativeTxtSharePlugin.class);
@@ -57,9 +58,6 @@ public class MainActivity extends BridgeActivity {
 
 		super.onCreate(savedInstanceState);
 		protectSystemBarAreas();
-		if (!FirebaseApp.getApps(this).isEmpty()) {
-			BearMessagingService.createChannel(this);
-		}
 		Log.d(TAG, "onCreate end");
 	}
 

@@ -2,15 +2,16 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
-function fixture({native=true,granted=true,enabled=true,accept=true,initialize, startupReady}={}) {
+function fixture({native=true,granted=true,enabled=true,accept=true,initialize, startupReady,soundSettingsAvailable=false}={}) {
   const nodes=new Map();
   function node(selector){if(!nodes.has(selector))nodes.set(selector,{events:{},dataset:{},addEventListener(name,fn){this.events[name]=fn;}});return nodes.get(selector);}
-  const calls=[],state={enabled,permissionGranted:granted};
+  const calls=[],state={enabled,permissionGranted:granted,soundSettingsAvailable};
   const plugin={
     async getNotificationSettings(){return {...state};},
     async setNotificationsEnabled(value){calls.push(['set',value.enabled]);state.enabled=value.enabled;return {...state};},
     async requestNotificationPermission(){calls.push(['request']);return {permissionGranted:state.permissionGranted,needsSettings:!state.permissionGranted};},
-    async openNotificationSettings(){calls.push(['settings']);state.permissionGranted=true;return {...state};}
+    async openNotificationSettings(){calls.push(['settings']);state.permissionGranted=true;return {...state};},
+    async openNotificationSoundSettings(){calls.push(['soundSettings']);return {...state};}
   };
   if (initialize) plugin.initializeNotifications=async()=>{calls.push(['initialize']);Object.assign(state,await initialize({...state}));return {...state};};
   const root={Capacitor:{isNativePlatform:()=>native,Plugins:{BearPush:plugin}},document:{addEventListener(){}},
@@ -18,7 +19,7 @@ function fixture({native=true,granted=true,enabled=true,accept=true,initialize, 
     __bpShowConfirmDialog:async()=>accept,BearPushRegistrationStatus:{async retry(){calls.push(['register']);return {message:'Synced'};}}};
   vm.runInNewContext(fs.readFileSync('public/js/settings/notification-settings.js','utf8'),{window:root});
   const api=root.BearNotificationSettings.mount({querySelector:node},{});
-  return {api,state,calls,plugin,toggle:node('.app-settings-notification-enabled'),label:node('.app-notification-state'),message:node('.app-settings-notification-message')};
+  return {api,state,calls,plugin,toggle:node('.app-settings-notification-enabled'),label:node('.app-notification-state'),message:node('.app-settings-notification-message'),sound:node('.app-settings-notification-sound')};
 }
 test('first-launch permission result automatically sets the displayed switch and registers the device',async()=>{
   for (const granted of [true,false]) {
@@ -76,8 +77,20 @@ test('first permission prompt can grant access without opening settings',async()
   assert.equal(f.toggle.checked,true);
 });
 test('web has a clear unsupported state and cannot toggle mobile reception',async()=>{
-  const f=fixture({native:false});await f.api.refresh();
+  const f=fixture({native:false,soundSettingsAvailable:true});await f.api.refresh();
   assert.equal(f.toggle.disabled,true);assert.equal(f.calls.length,0);
+  assert.equal(f.sound.hidden,true);
+});
+test('sound settings open the channel without enabling reception or changing server registration',async()=>{
+  const f=fixture({enabled:false,soundSettingsAvailable:true});await f.api.ready;
+  assert.equal(f.sound.hidden,false);
+  await f.sound.events.click();
+  assert.deepEqual(f.calls,[['soundSettings']]);
+  assert.equal(f.toggle.checked,false);
+});
+test('sound settings stay hidden when the Android channel settings are unavailable',async()=>{
+  const f=fixture();await f.api.ready;
+  assert.equal(f.sound.hidden,true);
 });
 test('failed token retirement still attempts server unregistration and reports the failure',async()=>{
   const f=fixture();await f.api.refresh();

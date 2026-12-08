@@ -89,7 +89,7 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
 .app-notification-diagnostics h3 { margin: 0; color: #334155; font-size: 13px; }
 .app-notification-diagnostics .app-settings-help { margin: 7px 0; line-height: 1.6; }
 .app-notification-diagnostics .app-settings-push-status { padding: 10px; border-radius: 8px; background: #edf2f7; color: #40556b; overflow-wrap: anywhere; }
-.app-notification-diagnostics .app-settings-refresh, .app-notification-card .app-settings-notification-system { display: block; width: 100%; min-height: 40px; margin-top: 12px; padding: 8px 12px; border: 1px solid #c9d8eb; border-radius: 9px; background: #fff; color: #2459a6; font: 700 12px/1.4 system-ui,sans-serif; white-space: normal; }
+.app-notification-diagnostics .app-settings-refresh, .app-notification-card .app-settings-refresh { display: block; width: 100%; min-height: 40px; margin-top: 12px; padding: 8px 12px; border: 1px solid #c9d8eb; border-radius: 9px; background: #fff; color: #2459a6; font: 700 12px/1.4 system-ui,sans-serif; white-space: normal; }
 @media (prefers-reduced-motion: reduce) { .app-notification-track, .app-notification-track::after { transition: none; } }
 .app-settings-body { padding: 0 22px 20px; }
 .app-settings-intro { margin: 14px 0 18px; color: #78899a; font-size: 13px; }

@@ -90,7 +90,8 @@ public final class BearPushPlugin extends Plugin {
     @PluginMethod
     public void getNotificationSettings(PluginCall call) {
         call.resolve(new JSObject().put("enabled", preferences().getBoolean("notifications_enabled", true))
-            .put("permissionGranted", notificationsEnabled(getContext())));
+            .put("permissionGranted", notificationsEnabled(getContext()))
+            .put("soundSettingsAvailable", Build.VERSION.SDK_INT >= Build.VERSION_CODES.O));
     }
 
     @PluginMethod
@@ -141,6 +142,21 @@ public final class BearPushPlugin extends Plugin {
         }
         try { startActivityForResult(call, intent, "notificationSettingsResult"); }
         catch (Exception error) { call.reject("휴대폰 알림 설정을 열지 못했습니다.", error); }
+    }
+
+    @PluginMethod
+    public void openNotificationSoundSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            call.reject("알림음 설정은 Android 8 이상에서 사용할 수 있습니다.");
+            return;
+        }
+        Context context = getContext();
+        BearMessagingService.createChannel(context);
+        Intent intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())
+            .putExtra(Settings.EXTRA_CHANNEL_ID, context.getString(R.string.bear_tracking_notification_channel_id));
+        try { startActivityForResult(call, intent, "notificationSettingsResult"); }
+        catch (Exception error) { call.reject("휴대폰 알림음 설정을 열지 못했습니다.", error); }
     }
 
     @com.getcapacitor.annotation.ActivityCallback

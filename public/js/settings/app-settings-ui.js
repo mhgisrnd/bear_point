@@ -86,6 +86,7 @@
       <div class="app-notification-card">
       <label class="app-settings-notification-toggle"><strong>개체 추적 공유 알림</strong><span class="app-notification-control"><span class="app-notification-state" aria-hidden="true">확인 중</span><input type="checkbox" role="switch" class="app-settings-notification-enabled" disabled aria-label="개체 추적 공유 알림 수신" /><span class="app-notification-track" aria-hidden="true"></span></span></label>
       <p class="app-settings-help app-settings-notification-message" role="status" aria-live="polite"></p>
+      <button type="button" class="app-settings-refresh app-settings-notification-sound" hidden>알림음 설정</button>
       <button type="button" class="app-settings-refresh app-settings-notification-system" hidden>휴대폰 알림 설정 열기</button>
       </div>
       <p class="app-notification-footnote">이 기기에만 적용됩니다. 이동 기록·수신 중 알림은 이 설정과 별개로 유지됩니다.</p>
