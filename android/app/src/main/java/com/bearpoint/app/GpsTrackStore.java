@@ -17,12 +17,14 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         if (instance == null) instance = new GpsTrackStore(context.getApplicationContext());
         return instance;
     }
-    private GpsTrackStore(Context context) { super(context, "GpsTracks.db", null, 4); }
+    private long lastInterruptedCleanup;
+    private GpsTrackStore(Context context) { super(context, "GpsTracks.db", null, 5); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE tracks (id TEXT PRIMARY KEY, owner TEXT NOT NULL, team_id TEXT, team_name TEXT, team_color TEXT, color TEXT NOT NULL, interval_seconds INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, status TEXT NOT NULL, distance REAL NOT NULL DEFAULT 0, point_count INTEGER NOT NULL DEFAULT 0, error TEXT)");
         db.execSQL("CREATE TABLE points (track_id TEXT NOT NULL, seq INTEGER NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, recorded_at INTEGER NOT NULL, accuracy REAL NOT NULL, PRIMARY KEY(track_id,seq))");
         db.execSQL("ALTER TABLE tracks ADD COLUMN local_archived INTEGER NOT NULL DEFAULT 0");
         addPauseColumns(db);
+        db.execSQL("ALTER TABLE tracks ADD COLUMN interrupted_at INTEGER");
         indexes(db);
     }
     private void indexes(SQLiteDatabase db) {
@@ -33,6 +35,10 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         if(oldVersion<2)indexes(db);
         if(oldVersion<3)db.execSQL("ALTER TABLE tracks ADD COLUMN local_archived INTEGER NOT NULL DEFAULT 0");
         if(oldVersion<4)addPauseColumns(db);
+        if(oldVersion<5) {
+            db.execSQL("ALTER TABLE tracks ADD COLUMN interrupted_at INTEGER");
+            db.execSQL("UPDATE tracks SET interrupted_at=? WHERE status='interrupted'", new Object[]{System.currentTimeMillis()});
+        }
     }
     private void addPauseColumns(SQLiteDatabase db) {
         db.execSQL("ALTER TABLE tracks ADD COLUMN paused_at INTEGER");
@@ -52,7 +58,7 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         if(!"interrupted".equals(status) && !("recording".equals(status) && !record.isNull("paused_at"))) throw new IllegalStateException("재개할 수 없는 기록입니다.");
         long now=System.currentTimeMillis();
         long pausedAt=record.isNull("paused_at") ? record.optLong("ended_at",now) : record.getLong("paused_at");
-        db.execSQL("UPDATE tracks SET status='recording', ended_at=NULL, error=NULL, paused_ms=paused_ms+?, paused_at=NULL, segment_next=1,resumed_at=? WHERE id=?",new Object[]{Math.max(0,now-pausedAt),now,id});
+        db.execSQL("UPDATE tracks SET status='recording', ended_at=NULL, interrupted_at=NULL, error=NULL, paused_ms=paused_ms+?, paused_at=NULL, segment_next=1,resumed_at=? WHERE id=?",new Object[]{Math.max(0,now-pausedAt),now,id});
         return detail(id,false);
     }
     synchronized void deleteInterrupted(String id) throws Exception {
@@ -123,11 +129,24 @@ final class GpsTrackStore extends SQLiteOpenHelper {
             return;
         }
         String emptyError=(error==null?"":error+" ")+"GPS 위치가 수신되지 않아 기록을 저장하지 않았습니다.";
-        getWritableDatabase().execSQL("UPDATE tracks SET status=CASE WHEN point_count=0 THEN 'discarded' ELSE ? END,ended_at=?,error=CASE WHEN point_count=0 THEN ? ELSE ? END WHERE id=? AND status='recording'",new Object[]{status,System.currentTimeMillis(),emptyError,error,id});
+        long now=System.currentTimeMillis();
+        getWritableDatabase().execSQL("UPDATE tracks SET status=CASE WHEN point_count=0 THEN 'discarded' ELSE ? END,ended_at=?,interrupted_at=CASE WHEN point_count>0 AND ?='interrupted' THEN ? ELSE NULL END,error=CASE WHEN point_count=0 THEN ? ELSE ? END WHERE id=? AND status='recording'",new Object[]{status,now,status,now,emptyError,error,id});
     }
     synchronized void recover() {
         if (GpsTrackService.running()) return;
-        getWritableDatabase().execSQL("UPDATE tracks SET status=CASE WHEN point_count=0 THEN 'discarded' ELSE 'interrupted' END,ended_at=COALESCE((SELECT MAX(recorded_at) FROM points WHERE track_id=tracks.id),started_at),error=CASE WHEN point_count=0 THEN 'GPS 위치가 수신되지 않아 기록을 저장하지 않았습니다.' ELSE '기록 서비스가 중단되었습니다. 저장된 경로는 유지됩니다.' END WHERE status='recording'");
+        getWritableDatabase().execSQL("UPDATE tracks SET status=CASE WHEN point_count=0 THEN 'discarded' ELSE 'interrupted' END,ended_at=COALESCE((SELECT MAX(recorded_at) FROM points WHERE track_id=tracks.id),started_at),interrupted_at=CASE WHEN point_count>0 THEN ? ELSE NULL END,error=CASE WHEN point_count=0 THEN 'GPS 위치가 수신되지 않아 기록을 저장하지 않았습니다.' ELSE '기록 서비스가 중단되었습니다. 저장된 경로는 유지됩니다.' END WHERE status='recording'",new Object[]{System.currentTimeMillis()});
+    }
+    synchronized void cleanupInterrupted() {
+        long elapsed=android.os.SystemClock.elapsedRealtime();
+        if(lastInterruptedCleanup!=0 && elapsed-lastInterruptedCleanup<3600000L)return;
+        long cutoff=System.currentTimeMillis()-7L*86400000L;
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try {
+            db.execSQL("DELETE FROM points WHERE track_id IN (SELECT id FROM tracks WHERE status='interrupted' AND interrupted_at>0 AND interrupted_at<=?)",new Object[]{cutoff});
+            db.execSQL("DELETE FROM tracks WHERE status='interrupted' AND interrupted_at>0 AND interrupted_at<=?",new Object[]{cutoff});
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+        lastInterruptedCleanup=elapsed;
     }
     synchronized JSObject active() throws Exception {
         try (Cursor cursor = getReadableDatabase().rawQuery("SELECT id FROM tracks WHERE status='recording' LIMIT 1", null)) {

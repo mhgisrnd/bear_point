@@ -146,7 +146,7 @@
       for(const [label,value] of fields){const field=document.createElement('span');field.className='gps-track-summary-field';
         const name=document.createElement('span');name.className='gps-track-summary-label';name.textContent=label;
         const content=document.createElement('span');content.className='gps-track-summary-value';content.textContent=value;field.append(name,content);summary.appendChild(field);}
-      if(track.status==='interrupted'||track.paused_at){const state=document.createElement('span');state.className='gps-track-summary-status';state.textContent=track.paused_at?'일시정지 중':'중단됨';summary.appendChild(state);}
+      if(track.status==='interrupted'||track.paused_at){const state=document.createElement('span');state.className='gps-track-summary-status';state.textContent=track.paused_at?'일시정지 중':'중단됨 · 재개하지 않으면 7일 후 기기에서 삭제';summary.appendChild(state);}
     }
     function place() {
       if(panel.hidden)return;

@@ -11,4 +11,8 @@ final class GpsTrackConfig {
     static final long MAX_LOCATION_AGE_MS = 60000;
     // 두 저장 위치 사이의 계산 속도(m/s)가 이 값을 초과하면 비정상 이동으로 제외합니다.
     static final double MAX_SPEED_METERS_PER_SECOND = 60;
+    static final long AUTO_SAVE_IDLE_MS = 60L * 60 * 1000;
+    static boolean shouldAutoSave(long now, long lastSaved) {
+        return now >= lastSaved && now - lastSaved >= AUTO_SAVE_IDLE_MS;
+    }
 }

@@ -35,6 +35,10 @@ public final class GpsTrackService extends Service implements LocationListener {
             if (id == null) return;
             try {
                 if (!notificationsAllowed(GpsTrackService.this)) { finish("interrupted", "알림이 꺼져 이동 기록을 종료했습니다."); return; }
+                if (GpsTrackConfig.shouldAutoSave(SystemClock.elapsedRealtime(), lastSavedAt)) {
+                    finish("saved", "1시간 동안 위치 기록이 갱신되지 않아 자동 저장했습니다.");
+                    return;
+                }
                 ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(NOTICE, notification());
             } catch (Exception error) { finish("interrupted", "기록 상태 확인 실패: " + error.getMessage()); return; }
             handler.postDelayed(this, 15000);

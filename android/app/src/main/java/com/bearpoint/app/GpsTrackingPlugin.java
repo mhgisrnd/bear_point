@@ -97,7 +97,7 @@ public final class GpsTrackingPlugin extends Plugin {
         });
     }
     @PluginMethod public void status(PluginCall call) {
-        try { JSObject result = new JSObject(); result.put("active",store().active()); result.put("location_warning", GpsTrackService.locationWarning()); call.resolve(result); }
+        try { store().cleanupInterrupted(); JSObject result = new JSObject(); result.put("active",store().active()); result.put("location_warning", GpsTrackService.locationWarning()); call.resolve(result); }
         catch (Exception error) { call.reject(error.getMessage()); }
     }
     @PluginMethod public void pause(PluginCall call) {

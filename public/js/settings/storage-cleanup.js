@@ -62,6 +62,7 @@
       <h4 id="storage-shared-title">공유 자료 정리</h4>
       <p class="app-settings-help">공유한 관측점·개체 추적·이동 기록은 7일 후 서버 보관을 확인하고 기기 사본을 정리합니다.</p>
       <p class="app-settings-help">미공유, 전송 실패, 충돌, 수정 백업 및 진행 중인 기록은 보관합니다.</p>
+      <p class="app-settings-help">중단된 이동 기록은 공유되지 않았더라도 재개하지 않고 7일이 지나면 기기에서 자동 삭제됩니다. 삭제된 기록은 복구할 수 없습니다.</p>
       <p class="app-settings-help">서버 원본은 유지됩니다. 정리된 자료는 인터넷 연결 후 조회할 수 있습니다.</p>
       <p data-storage-info class="app-settings-help"></p>
       <p data-storage-result class="app-settings-status" role="status" aria-live="polite"></p>
