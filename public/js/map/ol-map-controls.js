@@ -20,6 +20,7 @@ window.createOlMapControlsManager = function createOlMapControlsManager(options)
     hillshadeBaseOpacity,
     hillshadeSafeMaxZoom,
     initialBaseLayerType,
+    tileRecovery,
     layers,
     measureSource,
     onToggleMyLocation,
@@ -118,6 +119,8 @@ window.createOlMapControlsManager = function createOlMapControlsManager(options)
       nextType = "mbtiles";
     }
 
+    const onlineLayer = { osm: layers.osmBase, english: layers.englishBase, large: layers.largeBase, satellite: layers.satelliteBase }[nextType];
+    tileRecovery?.retryLayer(onlineLayer);
     if (nextType === currentBaseLayerType) return;
 
     applyViewZoomBounds(nextType);

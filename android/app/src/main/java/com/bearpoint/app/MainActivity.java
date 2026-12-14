@@ -11,7 +11,7 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 public class MainActivity extends BridgeActivity {
 	private static final String TAG = "BearPointMain";
 	private static final long LAUNCH_SPLASH_MIN_DURATION_MS = 1500L;
-	static final String WEB_ASSET_REVISION = "1.0.4-ui224";
+	static final String WEB_ASSET_REVISION = "1.0.4-ui226";
 
 	@Override
 	protected void load() {
@@ -46,6 +46,7 @@ public class MainActivity extends BridgeActivity {
 		registerPlugin(GpsTrackingPlugin.class);
 		registerPlugin(BearPushPlugin.class);
 		registerPlugin(AppUpdatePlugin.class);
+		registerPlugin(DeviceEnrollmentPlugin.class);
 		Log.d(TAG, "registerPlugin NativeTxtSharePlugin called");
 
 		try {
@@ -87,3 +88,4 @@ public class MainActivity extends BridgeActivity {
 	}
 
 }
+

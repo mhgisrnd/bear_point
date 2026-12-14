@@ -144,6 +144,7 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
 .storage-export-list label { display: flex; align-items: flex-start; gap: 8px; padding: 10px 2px; border-bottom: 1px solid #e2e9f1; color: #334b5e; font-size: 12px; overflow-wrap: anywhere; }
 .storage-export-list input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #145d75; }
 .storage-export-list span { min-width: 0; }
+.device-enrollment-field { margin-top: 12px; }
 .app-settings-actions { display: flex; gap: 10px; margin-top: 14px; }
 .app-settings-actions button { min-height: 44px; border: 1px solid #d1deeb; border-radius: 10px; padding: 10px 18px; font: 700 14px system-ui,sans-serif; cursor: pointer; }
 .app-settings-cancel { color: #5a7185; background: #f5f8fb; }
@@ -266,3 +267,11 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
   .app-settings-dialog--navigation .app-settings-notification-toggle { flex-wrap: wrap; }
   .app-settings-dialog--navigation .app-settings-notification-toggle strong { flex-basis: 100%; }
 }
+
+.device-access-gate{position:fixed;inset:0;z-index:2147483647;background:#edf4f6;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:32px 16px;box-sizing:border-box}
+.device-access-card{width:min(100%,480px);box-sizing:border-box;padding:24px;background:#fff;border:1px solid #d8e4ea;border-radius:16px;box-shadow:0 10px 30px #183b4a1a}
+.device-access-card h1{margin:0 0 10px;color:#183449;font-size:22px}
+.device-access-message{color:#486779;line-height:1.6;margin:0 0 18px}
+.device-access-form .storage-card{padding:0;border:0;box-shadow:none}
+.device-access-form .app-settings-body{padding:0}
+.device-access-form .app-settings-refresh{margin:8px 8px 0 0}

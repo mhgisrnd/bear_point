@@ -39,6 +39,7 @@
         <div class="app-settings-tabs" id="app-settings-app-items" role="tablist" aria-orientation="vertical" aria-labelledby="app-settings-app-category" hidden>
           <button type="button" class="app-settings-tab" id="app-settings-notifications-tab" role="tab" aria-selected="false" aria-controls="app-settings-notifications-panel" tabindex="-1">알림</button>
           <button type="button" class="app-settings-tab" id="app-settings-version-tab" role="tab" aria-selected="false" aria-controls="app-settings-version-panel" tabindex="-1">앱 버전</button>
+          <button type="button" class="app-settings-tab" id="app-settings-device-tab" role="tab" aria-selected="false" aria-controls="app-settings-device-panel" tabindex="-1">기기 사용 신청</button>
           <button type="button" class="app-settings-tab" id="app-settings-storage-tab" role="tab" aria-selected="false" aria-controls="app-settings-storage-panel" tabindex="-1">저장 공간</button>
         </div>
         <div class="app-settings-tabs" id="app-settings-general-items" role="tablist" aria-orientation="vertical" aria-labelledby="app-settings-general-category" hidden>
@@ -100,6 +101,7 @@
       </div>
     </section>
           <section id="app-settings-version-panel" role="tabpanel" aria-labelledby="app-settings-version-tab" hidden></section>
+          <section id="app-settings-device-panel" role="tabpanel" aria-labelledby="app-settings-device-tab" hidden></section>
           <section id="app-settings-storage-panel" role="tabpanel" aria-labelledby="app-settings-storage-tab" hidden></section>
           <section id="app-settings-display-panel" role="tabpanel" aria-labelledby="app-settings-display-tab" hidden>
             <div class="app-settings-body app-settings-fields">
@@ -126,10 +128,12 @@
     dialog.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
     window.BearMobileDock?.closeSettings();
+
   }
   const storagePanel = dialog.querySelector("#app-settings-storage-panel");
   window.BearStorageCleanup?.mount(storagePanel);
   window.BearAppUpdates?.mount(dialog.querySelector('#app-settings-version-panel'));
+  window.BearDeviceEnrollment?.mount(dialog.querySelector('#app-settings-device-panel'), store);
   window.BearNotificationSettings.mount(dialog.querySelector("#app-settings-notifications-panel"), dialog);
   const pushRegistration = window.BearPushRegistrationStatus;
   if (pushRegistration) {

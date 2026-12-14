@@ -2400,6 +2400,8 @@
     });
   }
 
+  const tileRecovery = window.BearTileRecovery.create(window, { osmBase, englishBase, largeBase, satelliteBase, hillshadeOverlay });
+
   bindTileErrorStatus(osmBase.getSource(), "NGII 인터넷 기본도");
   bindTileErrorStatus(hillshadeOverlay.getSource(), "Hillshade");
 
@@ -3322,6 +3324,7 @@
     hillshadeBaseOpacity: HILLSHADE_BASE_OPACITY,
     hillshadeSafeMaxZoom: HILLSHADE_SAFE_MAX_ZOOM,
     initialBaseLayerType: DEFAULT_BASE_LAYER_TYPE,
+    tileRecovery: tileRecovery,
     layers: {
       osmBase: osmBase,
       englishBase: englishBase,
