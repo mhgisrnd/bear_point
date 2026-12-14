@@ -1,6 +1,20 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {create,endpoint,notice}=require('../public/js/tracking/gps-track-sync');
 
+test('shared list reads pause duration from server detail and reports unavailable details',async()=>{
+ const row={id:'paused',status:'saved',started_at:1,ended_at:100000,point_count:1};
+ let offline=false;
+ const win={fetch(){},localStorage:{getItem:()=>null}};
+ const client=create({win,plugin:{list:async()=>({items:[]})},fetchImpl:async url=>{
+  if(url.includes('/paused')){if(offline)throw Error('offline');return {ok:true,json:async()=>({...row,points:[{paused_ms:5000}]})};}
+  return {ok:true,json:async()=>({ok:true,items:[row],pageSize:100,total:1})};
+ }});
+ await client.refreshShared();
+ assert.equal((await client.list({})).items[0].paused_ms,5000);
+ offline=true;
+ assert.equal((await client.list({})).items[0].paused_ms,null);
+});
+
 test('cleanup deletes complete device copies including legacy archived metadata after verifying server routes',async()=>{
  const cutoff=Date.parse('2026-10-01T00:00:00Z'),old=Date.parse('2026-08-01T00:00:00Z');
  const tracks=[{id:'old',status:'saved',ended_at:old,point_count:1},{id:'active',status:'recording',ended_at:old,point_count:1},

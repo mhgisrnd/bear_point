@@ -69,8 +69,6 @@ final class GpsTrackStore extends SQLiteOpenHelper {
         db.beginTransaction();
         try {
             JSObject local = detail(id, true);
-            // Keep recordings with pauses until server summaries retain the elapsed recording time.
-            if (local.optLong("paused_ms",0)>0) return -1;
             String status = local.getString("status", "");
             if (!GpsArchivePolicy.eligible(status,false,local.optLong("ended_at",0),cutoff)
                 || remote.optBoolean("deleted", false)
@@ -80,6 +78,9 @@ final class GpsTrackStore extends SQLiteOpenHelper {
             for (String field : new String[]{"owner", "team_id"})
                 if (!java.util.Objects.equals(local.optString(field, ""), remote.optString(field, ""))) return -1;
             org.json.JSONArray localPoints = local.getJSONArray("points"), serverPoints = remote.getJSONArray("points");
+            // A server copy must retain the pause duration used to display elapsed time.
+            if (!GpsArchivePolicy.samePause(local.optLong("paused_ms", 0), serverPoints.length() == 0
+                ? -1 : serverPoints.getJSONObject(0).optLong("paused_ms", -1))) return -1;
             boolean previouslyVerified = local.optInt("local_archived",0)==1 && localPoints.length()==0;
             if (serverPoints.length()!=local.getInt("point_count") || serverPoints.length()==0
                 || (!previouslyVerified && localPoints.length()!=serverPoints.length())) return -1;

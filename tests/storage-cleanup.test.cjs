@@ -33,3 +33,20 @@ test('retention cutoff is seven days and retains records until the full period p
   assert.equal(f.api.older(boundary,boundary),false);
   assert.equal(f.api.older(now-6*86400000,boundary),false);
 });
+
+test('export cleanup lists and deletes only app-generated files in Documents/BearMap',async()=>{
+  const f=fixture(),deleted=[];
+  f.window.Capacitor={isNativePlatform:()=>true,Plugins:{Filesystem:{
+    readdir:async args=>{assert.equal(args.path,'BearMap');assert.equal(args.directory,'DOCUMENTS');return {files:[
+      {name:'bear_estimate_A_2026.txt',type:'file',size:10},
+      {name:'bear_estimates_all_2026.xlsx',type:'file',size:20},
+      {name:'other.xlsx',type:'file'}, {name:'bear_estimate_../evil.txt',type:'file'},
+      {name:'bear_estimate_directory.txt',type:'directory'}]};},
+    deleteFile:async args=>deleted.push(args)
+  }}};
+  const files=await f.api.listExports();assert.equal(files.length,2);
+  assert.equal(await f.api.deleteExports(['bear_estimate_A_2026.txt']),1);
+  assert.equal(deleted[0].path,'BearMap/bear_estimate_A_2026.txt');
+  await assert.rejects(f.api.deleteExports(['../other.xlsx']),/변경/);
+  assert.equal(deleted.length,1);
+});

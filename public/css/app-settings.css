@@ -129,6 +129,21 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
 .app-settings-catalog-note { margin: 0; color: #78899a; font-size: 11px; }
 .app-settings-refresh { border: 0; background: none; color: #356b9a; padding: 8px 0 8px 8px; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .app-settings-status { margin: 10px 0 0; min-height: 18px; color: #b45325; font-size: 12px; overflow-wrap: anywhere; }
+.storage-settings { display: grid; align-content: start; gap: 12px; padding-top: 10px; }
+.storage-card { min-width: 0; padding: 14px; border: 1px solid #dce6eb; border-radius: 12px; background: #f8fafc; }
+.storage-card h4 { margin: 0 0 8px; color: #1d3447; font-size: 14px; line-height: 1.4; }
+.storage-card .app-settings-help { margin: 7px 0; color: #536b7e; font-size: 12px; line-height: 1.6; }
+.storage-card .app-settings-help:empty, .storage-card .app-settings-status:empty { display: none; }
+.storage-card .app-settings-refresh { display: block; width: 100%; min-height: 42px; margin-top: 12px; padding: 8px 12px; border: 1px solid #c9d8eb; border-radius: 9px; background: #fff; color: #2459a6; font: 700 12px/1.4 system-ui,sans-serif; white-space: normal; }
+.storage-card [data-exports-delete] { color: #9b3c32; border-color: #e8c9c5; }
+.storage-file-location { margin: 8px 0 0; color: #667d8e; font-size: 11px; overflow-wrap: anywhere; }
+.storage-export-total { margin: 12px 0 0; color: #1d4e63; font-size: 13px; font-weight: 700; }
+.storage-export-total:empty { display: none; }
+.storage-card .storage-platform-note { color: #536b7e; line-height: 1.5; }
+.storage-export-list { max-height: 220px; overflow-y: auto; }
+.storage-export-list label { display: flex; align-items: flex-start; gap: 8px; padding: 10px 2px; border-bottom: 1px solid #e2e9f1; color: #334b5e; font-size: 12px; overflow-wrap: anywhere; }
+.storage-export-list input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #145d75; }
+.storage-export-list span { min-width: 0; }
 .app-settings-actions { display: flex; gap: 10px; margin-top: 14px; }
 .app-settings-actions button { min-height: 44px; border: 1px solid #d1deeb; border-radius: 10px; padding: 10px 18px; font: 700 14px system-ui,sans-serif; cursor: pointer; }
 .app-settings-cancel { color: #5a7185; background: #f5f8fb; }

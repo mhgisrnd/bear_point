@@ -137,7 +137,7 @@
     const index=map.getLayers().getArray().indexOf(insertBefore);
     if(index>=0)map.getLayers().insertAt(index,layer);else map.addLayer(layer);
     const km=value=>(Number(value||0)/1000).toFixed(2)+' km';
-    const elapsed=track=>Math.max(0,Math.floor(((track.paused_at || track.ended_at || Date.now())-track.started_at-Number(track.paused_ms||0))/60000))+'분';
+    const elapsed=track=>track.sharedOnly && track.paused_ms==null?'확인 불가':Math.max(0,Math.floor(((track.paused_at || track.ended_at || Date.now())-track.started_at-Number(track.paused_ms||0))/60000))+'분';
     const date=value=>new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
     function paintSummary(track) {
       if(!track){summary.textContent='목록에서 기록을 선택하면 지도에 이동 경로가 표시됩니다.';return;}

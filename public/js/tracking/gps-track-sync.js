@@ -67,7 +67,14 @@
       const all = [...rows.values()];
       const matches = filters.sortHistory(filters.filter(all, query));
       const offset = query.offset || 0;
-      return {items:matches.slice(offset, offset + limit), total:matches.length, teams:filters.teams(all)};
+      const items=await Promise.all(matches.slice(offset, offset + limit).map(async row=>{
+        if(!row.sharedOnly)return row;
+        try {
+          const detail=await readShared('/'+encodeURIComponent(row.id));
+          return {...row,paused_ms:Number(detail?.points?.[0]?.paused_ms || 0)};
+        } catch (_) { return {...row,paused_ms:null}; }
+      }));
+      return {items, total:matches.length, teams:filters.teams(all)};
     }
     async function run() {
       let offset=0,uploaded=0,eligible=0,remaining=0,skipped=0;
@@ -165,7 +172,7 @@
       return {tracks,points};
     }
     return {sync(){if(!pending)pending=run().finally(()=>{pending=null;});return pending;},acknowledged,cleanup,
-      refreshShared, list, sharedDetail:async id=>{const track=await readShared("/"+encodeURIComponent(id));if(track?.points?.length && Number(track.points[0].paused_ms)>0)track.paused_ms=Number(track.points[0].paused_ms);return track;}};
+      refreshShared, list, sharedDetail:async id=>{const track=await readShared("/"+encodeURIComponent(id));if(track?.points?.length)track.paused_ms=Number(track.points[0].paused_ms||0);return track;}};
   }
   function notice(result,manual=false){
     if(result.remaining>0)return '서버 수신은 완료했지만 기기에 전송 완료 상태를 보관하지 못했습니다. 다시 전송해주세요.';

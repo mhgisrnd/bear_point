@@ -4,6 +4,12 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class GpsArchivePolicyTest {
+    @Test public void pausedRoutesRequireMatchingServerDuration() {
+        assertTrue(GpsArchivePolicy.samePause(5000, 5000));
+        assertFalse(GpsArchivePolicy.samePause(5000, -1));
+        assertFalse(GpsArchivePolicy.samePause(5000, 4000));
+        assertTrue(GpsArchivePolicy.samePause(0, -1));
+    }
     @Test public void preservesActiveRecentEmptyAndAlreadyArchivedTracks() {
         assertTrue(GpsArchivePolicy.eligible("saved",false,10,20));
         assertTrue(GpsArchivePolicy.eligible("interrupted",false,10,20));
