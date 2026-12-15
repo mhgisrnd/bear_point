@@ -272,6 +272,20 @@ body:has(.sdr-dialog[open]) #btn-sdr-diagnostics,
 .device-access-card{width:min(100%,480px);box-sizing:border-box;padding:24px;background:#fff;border:1px solid #d8e4ea;border-radius:16px;box-shadow:0 10px 30px #183b4a1a}
 .device-access-card h1{margin:0 0 10px;color:#183449;font-size:22px}
 .device-access-message{color:#486779;line-height:1.6;margin:0 0 18px}
-.device-access-form .storage-card{padding:0;border:0;box-shadow:none}
+.device-access-form .storage-card{padding:16px;border:0;box-shadow:none}
+.device-enrollment-card .app-settings-field{min-width:0}
+.device-enrollment-card .app-settings-field input, .device-enrollment-card .app-settings-field select{box-sizing:border-box;min-width:0;max-width:100%}
+.device-enrollment-card .app-settings-refresh{box-sizing:border-box}
 .device-access-form .app-settings-body{padding:0}
 .device-access-form .app-settings-refresh{margin:8px 8px 0 0}
+
+.device-enrollment-card .app-settings-refresh[data-apply] { background:#176581; border-color:#176581; color:#fff; }
+.device-enrollment-card .app-settings-refresh[data-check] { background:#fff; border-color:#8cb5c7; color:#175b75; }
+.device-enrollment-card .app-settings-refresh:disabled { background:#e8eef1; border-color:#d7e1e6; color:#80939e; cursor:not-allowed; }
+.device-enrollment-card .app-settings-refresh:focus-visible { outline:3px solid #74b8d2; outline-offset:2px; }
+
+.device-enrollment-locked-note { margin:14px 0 4px; color:#536b7e; font-size:12px; line-height:1.6; }
+.device-enrollment-locked-note[hidden] { display:none; }
+.device-enrollment-card .app-settings-field :disabled { color:#526b7a; background:#eef3f5; border-color:#d7e1e6; opacity:1; -webkit-text-fill-color:#526b7a; }
+
+.app-toast {position:fixed;left:50%;bottom:calc(var(--safe-bottom, 0px) + 72px);transform:translate(-50%, 14px);max-width:calc(100vw - 28px);width:max-content;padding:9px 12px;border-radius:18px;background:rgba(30, 41, 59, 0.94);color:#f8fafc;font-size:13px;font-weight:700;line-height:1.45;display:inline-flex;align-items:center;gap:8px;text-align:center;white-space:normal;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;box-shadow:0 12px 28px rgba(2,6,23,0.36);opacity:0;pointer-events:none;z-index:23150;transition:opacity 160ms ease, transform 160ms ease}

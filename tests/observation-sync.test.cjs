@@ -26,7 +26,7 @@ function fixture(native = false) {
       run: async options => ({ changes: { changes: db.prepare(options.statement).run(...options.values).changes } }),
       query: async options => ({ values: db.prepare(options.statement).all(...options.values) })
     } } }, BearSQLite: { initialize: async () => ({ ready: true }) },
-    BEAR_RUNTIME_CONFIG: runtimeConfig, BearStorageCleanup: cleanup,
+    BEAR_RUNTIME_CONFIG: { realtimeApiBase: "https://example.test/api/realtime", ...runtimeConfig }, BearStorageCleanup: cleanup,
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) } };
     vm.runInNewContext(source, { window, setTimeout, clearTimeout, AbortController, fetch: (...args) => transport(...args) });
     return window.BearObservationSync;

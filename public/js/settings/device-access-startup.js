@@ -12,11 +12,22 @@
       return {allowed:!!error.network && saved.status==='approved',offline:!!error.network,error};
     }
   }
+  async function installGateBackHandler(win, showHint){
+    const app=win.Capacitor?.Plugins?.App;
+    if(!app?.addListener || !app?.exitApp)return null;
+    let lastBack=0;
+    return app.addListener('backButton',()=>{
+      const now=Date.now();
+      if(lastBack && now-lastBack<=2000){lastBack=0;void app.exitApp();return;}
+      lastBack=now;showHint();
+    });
+  }
   async function start(win){
     const doc=win.document, template=doc.getElementById('app-startup-scripts');
-    let started=false,gate=null;
+    let started=false,gate=null,backListener=null,hint=null,hintTimer=null;
     async function loadApp(){
       if(started)return;started=true;
+      if(backListener){await backListener.remove();backListener=null;}
       for(const source of template.content.querySelectorAll('script[src]')){
         await new Promise((resolve,reject)=>{
           const script=doc.createElement('script');script.src=source.getAttribute('src');
@@ -24,11 +35,20 @@
         });
       }
       gate?.remove();
+      hint?.remove();
+      win.clearTimeout(hintTimer);
     }
     if(!win.Capacitor?.isNativePlatform?.()){await loadApp();return;}
     gate=doc.createElement('main');gate.className='device-access-gate';gate.innerHTML='<section class="device-access-card" aria-labelledby="device-access-title"><h1 id="device-access-title">기기 사용 승인</h1><p class="device-access-message" role="status" aria-live="polite">기기 승인 상태를 확인하고 있습니다…</p><div class="device-access-form" hidden></div></section>';
     doc.body.append(gate);
     const message=gate.querySelector('.device-access-message'),form=gate.querySelector('.device-access-form');
+    backListener=await installGateBackHandler(win,()=>{
+      if(!hint){hint=doc.createElement('div');hint.className='app-toast';hint.setAttribute('role','status');hint.setAttribute('aria-live','polite');doc.body.append(hint);}
+      hint.textContent='\ud55c\ubc88 \ub354 \ub4a4\ub85c\uac00\uba74 \uc571\uc774 \uaebc\uc838\uc694.';
+      hint.style.opacity='1';hint.style.transform='translate(-50%, 0)';
+      win.clearTimeout(hintTimer);
+      hintTimer=win.setTimeout(()=>{hint.style.opacity='0';hint.style.transform='translate(-50%, 14px)';},2000);
+    });
     const client=win.BearDeviceEnrollment.create(win);
     const result=await startupDecision(client,win.navigator.onLine);
     if(result.allowed){await loadApp();return;}
@@ -38,6 +58,6 @@
     win.BearDeviceEnrollment.mount(form,store,{onApproved:()=>void loadApp()});
     if(win.navigator.onLine!==false)void store.refresh().then(()=>win.dispatchEvent(new Event('bearpoint:teams-changed'))).catch(()=>{});
   }
-  if(typeof module==='object'&&module.exports)module.exports={startupDecision};
+  if(typeof module==='object'&&module.exports)module.exports={startupDecision,installGateBackHandler};
   if(root.document)void start(root);
 })(typeof window==='object'?window:globalThis);

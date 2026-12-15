@@ -12,6 +12,7 @@ public class AppUpdatePolicyTest {
     @Test public void downloadsStayOnHttpsApiOriginAndPath() {
         URI endpoint = AppUpdatePolicy.endpoint("https://example.test/context/api/app-updates/latest");
         assertEquals("https://example.test/context/api/app-updates/download?sha256=a", AppUpdatePolicy.download(endpoint,"/context/api/app-updates/download?sha256=a").toString());
+        assertEquals("https://example.test/context/api/app-updates/download?sha256=a", AppUpdatePolicy.download(endpoint,"download?sha256=a").toString());
         rejects(() -> AppUpdatePolicy.endpoint("http://example.test/api/app-updates/latest"));
         rejects(() -> AppUpdatePolicy.endpoint("https://user:pass@example.test/api/app-updates/latest"));
         rejects(() -> AppUpdatePolicy.download(endpoint,"https://other.test/context/api/app-updates/download"));

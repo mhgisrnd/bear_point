@@ -44,7 +44,6 @@
     }
 
     const DEFAULT_LOCAL_API_BASE = "/api/realtime";
-    const DEFAULT_DEV_API_BASE = "https://bearmap.duckdns.org/api/realtime";
 
     function normalizeApiBase(value) {
       if (typeof value !== "string") return "";
@@ -88,7 +87,7 @@
       if (globalBase) return globalBase;
 
       if (isNativeCapacitorRuntime()) {
-        return DEFAULT_DEV_API_BASE;
+        throw new Error("Realtime API address is not configured.");
       }
 
       return DEFAULT_LOCAL_API_BASE;

@@ -351,7 +351,8 @@ window.createObsRegisterModule = function createObsRegisterModule({
     var native = window.Capacitor && (window.Capacitor.isNativePlatform?.() || window.Capacitor.getPlatform?.() === "android");
     if (!native) return "api/app-realtime/bear-entities";
     var config = window.BEAR_RUNTIME_CONFIG || {};
-    var base = String(config.realtimeApiBase || window.BEAR_API_BASE || "https://bearmap.duckdns.org/api/realtime").replace(/\/+$/, "");
+    var base = String(config.realtimeApiBase || window.BEAR_API_BASE || "").replace(/\/+$/, "");
+    if (!base) throw new Error("Catalog API address is not configured.");
     return base + "/bear-entities";
   }
 

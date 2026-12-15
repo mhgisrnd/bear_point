@@ -197,7 +197,7 @@
     if (!isNative()) return "api/observations";
     const realtime = config.realtimeApiBase || window.BEAR_API_BASE;
     if (realtime) return realtime.replace(/\/api\/realtime\/?$/, "/api/observations");
-    return "https://bearmap.duckdns.org/api/observations";
+    throw new Error("Observation API address is not configured.");
   }
   async function request(path = "", options = {}) {
     const controller = new AbortController();

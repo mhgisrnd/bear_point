@@ -152,6 +152,7 @@ test('shared history merges server pages with local tracks, stays available offl
  let offline=false;
  const requests=[];
  f.win.Capacitor={isNativePlatform:()=>true,Plugins:{}};
+ f.win.BEAR_API_BASE="https://example.test/api/realtime";
  const client=create({win:f.win,plugin:{list:async()=>({items:f.tracks})},fetchImpl:async(url,options)=>{
   requests.push({url,options});
   if(offline)throw new Error('offline');

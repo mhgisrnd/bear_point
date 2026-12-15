@@ -14,11 +14,10 @@ test('app notices share the back toast, replace its timer and disappear after th
   });
   vm.runInContext(source.slice(source.indexOf('  function showBackExitToast('),source.indexOf('  window.__bpResetBackExit =')),context);
   context.window.__bpShowToast('Saved');
-  assert.equal(nodes.length,1);assert.equal(nodes[0].style.position,'fixed');
+  assert.equal(nodes.length,1);assert.equal(nodes[0].className,'app-toast');
   assert.equal([...timers.values()][0].ms,3000);
   assert.deepEqual(haptics,['LIGHT']);
   assert.equal(context.backExitToastIconEl.hidden,true);
-  assert.equal(nodes[0].style.width,'max-content');
   assert.equal(context.backExitToastTextEl.style.wordBreak,'keep-all');
   context.window.__bpShowToast('Updated');
   assert.equal(nodes.length,1);assert.equal(timers.size,1);

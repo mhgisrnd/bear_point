@@ -3,7 +3,10 @@
   function endpoint(win) {
     if(!win.Capacitor?.isNativePlatform?.()) return "api/app-realtime/movement-tracks";
     const config=win.BEAR_RUNTIME_CONFIG || {};
-    return config.movementApiUrl || String(config.realtimeApiBase || win.BEAR_API_BASE || "https://bearmap.duckdns.org/api/realtime").replace(/\/$/,"")+"/movement-tracks";
+    const base=config.realtimeApiBase || win.BEAR_API_BASE;
+    if(config.movementApiUrl)return config.movementApiUrl;
+    if(!base)throw new Error("Movement API address is not configured.");
+    return String(base).replace(/\/$/,"")+"/movement-tracks";
   }
   function create({plugin,win=root,fetchImpl=win.fetch.bind(win)}) {
     let pending;

@@ -3,14 +3,16 @@
 const fs = require("fs");
 const path = require("path");
 const dotenv = require("dotenv");
-const { getRuntimeConfig } = require("../src/config/runtime-config");
+const { getRuntimeConfig, validateProductionAppConfig } = require("../src/config/runtime-config");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
 const ENV_PATH = path.join(ROOT_DIR, ".env");
 const OUTPUT_PATH = path.join(ROOT_DIR, "public", "runtime-config.js");
 
 dotenv.config({ path: ENV_PATH });
-const { appApiEnv, realtimeApiBase, movementApiUrl } = getRuntimeConfig(process.env);
+const runtimeConfig = getRuntimeConfig(process.env);
+validateProductionAppConfig(process.env, runtimeConfig);
+const { appApiEnv, realtimeApiBase, movementApiUrl } = runtimeConfig;
 
 const output = [
   "(function (window) {",

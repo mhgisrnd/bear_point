@@ -84,8 +84,22 @@ function getRuntimeConfig(env = process.env) {
   };
 }
 
+function validateProductionAppConfig(env, config) {
+  const requested = String(env.APP_API_ENV || "local").trim().toLowerCase();
+  if (!["local", "dev", "prod"].includes(requested)) throw new Error("APP_API_ENV must be local, dev or prod");
+  if (config.appApiEnv !== "prod") return;
+  if (!normalizeBase(env.REALTIME_API_BASE_PROD)) throw new Error("REALTIME_API_BASE_PROD is required for production APK configuration");
+  for (const [name, value] of [["REALTIME_API_BASE_PROD", config.realtimeApiBase], ["MOVEMENT_API_URL", config.movementApiUrl]]) {
+    let url;
+    try { url = new URL(value); } catch (_) { throw new Error(name + " must be a valid HTTPS URL"); }
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || ["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"].includes(url.hostname.toLowerCase()))
+      throw new Error(name + " must be a public-facing HTTPS URL without credentials, query or fragment");
+  }
+}
+
 module.exports = {
   getRuntimeConfig,
+  validateProductionAppConfig,
   normalizeContextRoot,
   toRealtimeApiBase,
   resolveRealtimeApiBase,
