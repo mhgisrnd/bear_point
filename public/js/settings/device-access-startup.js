@@ -22,6 +22,14 @@
       lastBack=now;showHint();
     });
   }
+  async function checkUpdateBeforeApproval(updates){
+    try {
+      await updates?.prepareStartup?.();
+      await updates?.waitForStartupOffer?.();
+    } catch (_) {
+      // 업데이트 서버나 기능이 준비되지 않아도 기기 승인 절차는 계속한다.
+    }
+  }
   async function start(win){
     const doc=win.document, template=doc.getElementById('app-startup-scripts');
     let started=false,gate=null,backListener=null,hint=null,hintTimer=null;
@@ -39,9 +47,11 @@
       win.clearTimeout(hintTimer);
     }
     if(!win.Capacitor?.isNativePlatform?.()){await loadApp();return;}
-    gate=doc.createElement('main');gate.className='device-access-gate';gate.innerHTML='<section class="device-access-card" aria-labelledby="device-access-title"><h1 id="device-access-title">기기 사용 승인</h1><p class="device-access-message" role="status" aria-live="polite">기기 승인 상태를 확인하고 있습니다…</p><div class="device-access-form" hidden></div></section>';
+    gate=doc.createElement('main');gate.className='device-access-gate';gate.innerHTML='<section class="device-access-card" aria-labelledby="device-access-title"><h1 id="device-access-title">기기 사용 승인</h1><p class="device-access-message" role="status" aria-live="polite">업데이트를 확인하고 있습니다…</p><div class="device-access-form" hidden></div></section>';
     doc.body.append(gate);
     const message=gate.querySelector('.device-access-message'),form=gate.querySelector('.device-access-form');
+    await checkUpdateBeforeApproval(win.BearAppUpdates);
+    message.textContent='기기 승인 상태를 확인하고 있습니다…';
     backListener=await installGateBackHandler(win,()=>{
       if(!hint){hint=doc.createElement('div');hint.className='app-toast';hint.setAttribute('role','status');hint.setAttribute('aria-live','polite');doc.body.append(hint);}
       hint.textContent='\ud55c\ubc88 \ub354 \ub4a4\ub85c\uac00\uba74 \uc571\uc774 \uaebc\uc838\uc694.';
@@ -58,6 +68,6 @@
     win.BearDeviceEnrollment.mount(form,store,{onApproved:()=>void loadApp()});
     if(win.navigator.onLine!==false)void store.refresh().then(()=>win.dispatchEvent(new Event('bearpoint:teams-changed'))).catch(()=>{});
   }
-  if(typeof module==='object'&&module.exports)module.exports={startupDecision,installGateBackHandler};
+  if(typeof module==='object'&&module.exports)module.exports={start,startupDecision,installGateBackHandler,checkUpdateBeforeApproval};
   if(root.document)void start(root);
 })(typeof window==='object'?window:globalThis);
